@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import worker from './worker.js';
 test('guestbook password and admin authorization',async()=>{
  const db=new DatabaseSync(':memory:');
- db.exec('CREATE TABLE messages(id INTEGER PRIMARY KEY,name TEXT,message TEXT,password_hash TEXT,salt TEXT)');
+ db.exec('CREATE TABLE messages(id INTEGER PRIMARY KEY,name TEXT,message TEXT,password_hash TEXT,salt TEXT,avatar TEXT)');
  let allowed=true;
  const limiter={limit:async()=>({success:allowed})};
  const env={ADMIN_TOKEN:'test-admin-key',POST_LIMIT:limiter,AUTH_LIMIT:limiter,DB:{prepare(sql){
@@ -28,5 +28,25 @@ test('guestbook password and admin authorization',async()=>{
  assert.equal((await req('DELETE','/2',{adminToken:'wrong'})).status,403);
  assert.equal((await req('DELETE','/2',{adminToken:'test-admin-key'})).status,200);
  assert.equal((await req('DELETE','/2',{adminToken:'test-admin-key'})).status,404);
+ db.close();
+});
+test('guestbook stores a valid character and drops a bad one',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE messages(id INTEGER PRIMARY KEY,name TEXT,message TEXT,password_hash TEXT,salt TEXT,avatar TEXT)');
+ const limiter={limit:async()=>({success:true})};
+ const env={POST_LIMIT:limiter,AUTH_LIMIT:limiter,DB:{prepare(sql){const stmt=db.prepare(sql);const wrap=(args=[])=>({bind:(...a)=>wrap(a),first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>stmt.run(...args)});return wrap();}}};
+ const req=(method,path='',body)=>worker.fetch(new Request('https://test/messages'+path,{method,headers:{Origin:'https://ygjangontact.github.io','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),env);
+ assert.equal((await req('POST','',{name:'A',message:'Hi',password:'secret123',avatar:'102314'})).status,201);
+ assert.equal((await req('POST','',{name:'B',message:'Hi',password:'secret123',avatar:'<b>'})).status,201);
+ assert.equal((await req('POST','',{name:'C',message:'Hi',password:'secret123',avatar:'999999'})).status,201);
+ assert.equal((await req('POST','',{name:'D',message:'Hi',password:'secret123'})).status,201);
+ const page=await (await req('GET','?page=1&size=8')).json();
+ assert.deepEqual(page.items.map(i=>i.avatar),[null,null,null,'102314']);
+ assert.equal(page.pages,1);
+ assert.equal((await req('GET','?page=1&size=99')).status,400);
+ assert.equal((await (await req('GET','?page=1')).json()).items.length,4);
+ const all=await (await req('GET')).json();assert.equal(all[3].avatar,'102314');
+ assert.equal((await req('PATCH','/1',{name:'A',message:'Edited',password:'secret123'})).status,200);
+ assert.equal(db.prepare('select avatar from messages where id=1').get().avatar,'102314');
  db.close();
 });

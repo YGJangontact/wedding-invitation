@@ -17,16 +17,18 @@ export default {
       if (requested !== null) {
         const number = Number(requested);
         if (!Number.isSafeInteger(number) || number < 1) return reply({}, 400);
-        const pageSize = 5;
+        const size = Number(new URL(request.url).searchParams.get('size') ?? 5);
+        if (!Number.isSafeInteger(size) || size < 1 || size > 12) return reply({}, 400);
+        const pageSize = size;
         const {total} = await env.DB.prepare('SELECT COUNT(*) AS total FROM messages').first();
         const pages = Math.max(1, Math.ceil(total / pageSize));
         const page = Math.min(number, pages);
         const {results} = await env.DB.prepare(
-          'SELECT id, name, message, (password_hash IS NOT NULL) AS editable FROM messages ORDER BY id DESC LIMIT ? OFFSET ?'
+          'SELECT id, name, message, avatar, (password_hash IS NOT NULL) AS editable FROM messages ORDER BY id DESC LIMIT ? OFFSET ?'
         ).bind(pageSize, (page - 1) * pageSize).all();
         return reply({items: results, page, pages});
       }
-      const {results} = await env.DB.prepare('SELECT id, name, message, (password_hash IS NOT NULL) AS editable FROM messages ORDER BY id DESC LIMIT 30').all();
+      const {results} = await env.DB.prepare('SELECT id, name, message, avatar, (password_hash IS NOT NULL) AS editable FROM messages ORDER BY id DESC LIMIT 30').all();
       return reply(results);
     }
     const editing = match && ['PATCH', 'DELETE'].includes(request.method);
@@ -43,6 +45,8 @@ export default {
     const password = typeof body?.password === 'string' ? body.password : '';
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
+    // Guest character: six digits (hair, hair colour, skin, clothes, face, prop). Anything else is dropped, never rejected.
+    const avatar = typeof body?.avatar === 'string' && /^[0-4][0-3][0-2][0-5][0-2][0-4]$/.test(body.avatar) ? body.avatar : null;
     if (request.method !== 'DELETE' && (!name || !message || name.length > 20 || message.length > 200)) return reply({},400);
     if (editing) {
       const row = await env.DB.prepare('SELECT id, password_hash, salt FROM messages WHERE id = ?').bind(Number(match[1])).first();
@@ -55,13 +59,13 @@ export default {
       }
       if (!valid) return reply({},403);
       if (request.method === 'DELETE') await env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(row.id).run();
-      else await env.DB.prepare('UPDATE messages SET name = ?, message = ? WHERE id = ?').bind(name,message,row.id).run();
+      else await env.DB.prepare('UPDATE messages SET name = ?, message = ?, avatar = COALESCE(?, avatar) WHERE id = ?').bind(name,message,avatar,row.id).run();
       return reply({ok:true});
     }
     if (password.length < 6 || password.length > 128) return reply({},400);
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await hashPassword(password,salt);
-    await env.DB.prepare('INSERT INTO messages(name,message,password_hash,salt) VALUES (?,?,?,?)').bind(name,message,hash,salt).run();
+    await env.DB.prepare('INSERT INTO messages(name,message,password_hash,salt,avatar) VALUES (?,?,?,?,?)').bind(name,message,hash,salt,avatar).run();
     return reply({ok:true},201);
   }
 };

@@ -49,6 +49,7 @@ GitHub Actions 빌드에서만 `/wedding-invitation` 경로를 적용하며 로�
 - 글쓰기 IP별 분당 3회, 수정·삭제 인증 IP별 분당 5회 제한입니다. Cloudflare Rate Limiting은 위치별 근사 제한이며 엄격한 전역 잠금은 아닙니다.
 - 관리자: 관리자 전용 → 해당 글의 관리자 삭제 → 별도 관리자 키 입력 → 삭제 확인. 키는 브라우저 저장소에 저장하지 않습니다.
 - 관리자 키는 Worker의 ADMIN_TOKEN secret입니다. 공개 코드·GitHub 변수에 넣지 않습니다. 변경: npx wrangler secret put ADMIN_TOKEN --config guestbook/wrangler.jsonc
+- 하객 캐릭터 칸: 기존 DB에 guestbook/migrations/0002_avatar.sql을 한 번 적용한 뒤 Worker를 배포합니다. 순서가 바뀌면 새 Worker가 없는 칸을 읽어 방명록이 멈춥니다. 이전 Worker는 캐릭터 값을 무시하므로, 화면이 먼저 배포돼도 글 남기기는 됩니다.
 - 기존 DB에는 guestbook/migrations/0001_passwords.sql을 한 번 적용합니다. 새 DB는 guestbook/schema.sql로 생성합니다. 두 파일을 같은 DB에 중복 적용하지 않습니다.
 - Worker 배포는 npx wrangler deploy --config guestbook/wrangler.jsonc로 별도 수행합니다. main push 자동 배포는 정적 청첩장에 적용됩니다.
 - 로컬 API 검증: Node 24 이상에서 node --test guestbook/worker.test.mjs (메모리 SQLite, 운영 데이터 변경 없음).
