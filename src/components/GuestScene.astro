@@ -4,15 +4,15 @@ const day = new Date(wedding.date);
 const caption = `${day.getFullYear()}. ${day.getMonth() + 1}. ${day.getDate()}.`;
 ---
 <div class="gb-scene" data-caption={caption}>
-  <p class="gb-scene-title"><span class="before-only">자리에 앉아 기다리는 분들</span><span class="after-only">다 함께 한 장</span></p>
   <div class="gb-stage" role="img" aria-label="축하를 남긴 하객 캐릭터들과 신랑·신부"></div>
-  <button type="button" class="gb-act"></button>
+  <div class="gb-scene-foot"><span class="gb-count"></span><button type="button" class="gb-act"></button></div>
 </div>
 <script>
   import {avatarSvg, brideSvg, decode, fallback, groomSvg} from '../lib/avatar';
   const root = document.querySelector<HTMLElement>('.gb-scene')!;
   const stage = root.querySelector<HTMLElement>('.gb-stage')!;
   const act = root.querySelector<HTMLButtonElement>('.gb-act')!;
+  const count = root.querySelector<HTMLElement>('.gb-count')!;
   const endpoint = 'https://wedding-guestbook.ygjang.workers.dev/messages';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   type Row = {id:number; avatar?:string|null};
@@ -59,14 +59,15 @@ const caption = `${day.getFullYear()}. ${day.getMonth() + 1}. ${day.getDate()}.`
       crowd = characters.slice(0, HEART_MAX).map((svg, i) => place(svg, scatter(i), 'gb-p'));
       couple = place(groomSvg() + brideSvg(), [50, 50], 'gb-couple');
       couple.style.opacity = '0';
-      act.textContent = '하트 만들기';
+      act.textContent = '하트 만들기 ›';
     } else {
       stage.insertAdjacentHTML('beforeend', '<div class="gb-aisle" aria-hidden="true"></div>');
       crowd = characters.slice(0, SEATS.length).map((svg, i) => { const el = place(svg, SEATS[i], 'gb-p'); el.style.zIndex = String(10 + SEATS[i][1]); return el; });
       couple = place(groomSvg() + brideSvg(), [50, 8], 'gb-couple');
       couple.style.transform = 'translate(-50%,-50%) scale(.6)';
-      act.textContent = '행진 시작';
+      act.textContent = '행진 시작 ›';
     }
+    count.textContent = total ? `${total}분이 쪽지를 남겼어요` : '';
     if (!guests.length) note('축하를 남겨 주시면 이 자리에 함께해요.', 'gb-empty');
     const shown = crowd.length;
     if (total > shown) note(`외 ${total - shown}명`, 'gb-extra');
@@ -74,7 +75,7 @@ const caption = `${day.getFullYear()}. ${day.getMonth() + 1}. ${day.getDate()}.`
   function play() {
     if (played) { build(); return; }
     played = true;
-    act.textContent = '처음으로';
+    act.textContent = '처음으로 ›';
     if (!couple) return;
     if (after()) {
       stage.classList.add('on');
@@ -118,17 +119,17 @@ const caption = `${day.getFullYear()}. ${day.getMonth() + 1}. ${day.getDate()}.`
 </script>
 <style is:global>
   .gb-scene{max-width:360px;margin:24px auto 8px;}
-  .gb-scene-title{margin:0 0 8px;font:600 14px/1.5 var(--sans);color:var(--ink);text-align:center;}
-  .gb-stage{position:relative;height:340px;border-radius:12px;overflow:hidden;background:#f4efe7;border:1px solid var(--line);}
+  .gb-scene-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font:13px/1.4 var(--sans);color:var(--muted);text-align:left;}
+  .gb-stage{position:relative;height:240px;border-radius:12px;overflow:hidden;background:#f4efe7;border:1px solid var(--line);}
   .gb-stage svg{display:block;width:100%;height:100%;}
   .gb-p,.gb-couple{position:absolute;transform:translate(-50%,-50%);}
-  .gb-p{width:38px;height:50px;transition:left 1s cubic-bezier(.3,.8,.3,1),top 1s cubic-bezier(.3,.8,.3,1),transform .6s;}
+  .gb-p{width:32px;height:42px;transition:left 1s cubic-bezier(.3,.8,.3,1),top 1s cubic-bezier(.3,.8,.3,1),transform .6s;}
   .gb-couple{display:flex;z-index:50;transition:left 1.6s ease,top 1.6s ease,transform 1.6s ease,opacity .8s;}
-  .gb-couple svg{width:54px;height:72px;}
+  .gb-couple svg{width:44px;height:58px;}
   .gb-p svg,.gb-couple svg,.gb-st svg{filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 3px 3px rgba(60,40,30,.22));}
-  .gb-aisle{position:absolute;left:50%;top:0;bottom:0;width:64px;transform:translateX(-50%);background:linear-gradient(#efd6d0,#d99a97);}
+  .gb-aisle{position:absolute;left:50%;top:0;bottom:0;width:56px;transform:translateX(-50%);background:linear-gradient(#efd6d0,#d99a97);}
   .gb-petal{position:absolute;top:-10px;width:8px;height:8px;border-radius:60% 0 60% 0;background:#f2b8c0;animation:gb-fall linear forwards;z-index:60;}
-  @keyframes gb-fall{to{transform:translate(var(--dx),360px) rotate(540deg);}}
+  @keyframes gb-fall{to{transform:translate(var(--dx),260px) rotate(540deg);}}
   .gb-p.cheer{animation:gb-hop .5s ease 3;}
   @keyframes gb-hop{50%{transform:translate(-50%,-62%);}}
   .gb-stage svg.gb-thread{position:absolute;inset:0;pointer-events:none;}
@@ -138,6 +139,6 @@ const caption = `${day.getFullYear()}. ${day.getMonth() + 1}. ${day.getDate()}.`
   .gb-stage.on .gb-cap{opacity:1;}
   .gb-extra{position:absolute;right:10px;bottom:6px;margin:0;font:12px var(--sans);color:var(--muted);z-index:70;}
   .gb-empty{position:absolute;left:16px;right:16px;top:44%;margin:0;text-align:center;font:14px/1.6 var(--sans);color:var(--muted);z-index:70;}
-  .guestbook .gb-act{border:0;cursor:pointer;margin-top:10px;width:100%;min-height:48px;border-radius:8px;background:var(--green);color:#fff;font:600 15px var(--sans);}
+  .guestbook .gb-act{flex:none;border:0;cursor:pointer;min-height:44px;padding:0 2px;background:none;color:var(--green);font:600 14px var(--sans);}
   @media (prefers-reduced-motion: reduce){.gb-p,.gb-couple,.gb-thread path,.gb-cap{transition:none!important;}}
 </style>

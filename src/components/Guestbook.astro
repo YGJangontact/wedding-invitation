@@ -5,30 +5,38 @@ import GuestScene from './GuestScene.astro';
   <h2>축하 한마디</h2>
   <p>남겨주신 이름과 글은 하객들과 함께 봅니다.</p>
   <GuestScene />
-  <form class="gb-form">
-    <p class="gb-lead">나와 닮은 친구를 하나 골라 주세요.</p>
-    <div class="gb-top"><div class="gb-big gb-st"></div><p class="gb-pick" aria-live="polite"></p></div>
-    <div class="gb-presets gb-st" role="group" aria-label="캐릭터 고르기"></div>
-    <button type="button" class="gb-more" aria-expanded="false" aria-controls="gb-opts"><span>세부 설정 · 머리, 옷, 표정, 소품</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-    <div class="gb-opts" id="gb-opts" hidden></div>
-    <label>이름<input name="name" required maxlength="20" autocomplete="name" /></label>
-    <label>한마디<textarea name="message" required maxlength="200" rows="2"></textarea></label>
-    <div class="emoji-picks" role="group" aria-label="축하 이모지">
-      {[['🤍','하얀 하트'], ['💐','꽃다발'], ['💍','반지'], ['🥂','건배']].map(([emoji, name]) =>
-        <button type="button" data-emoji={emoji} aria-label={name + ' 넣기'}>{emoji}</button>
-      )}
-    </div>
-    <button type="submit" class="gb-submit">빨랫줄에 걸기</button>
-  </form>
   <p role="status" class="status"></p>
-  <div class="gb-board-wrap">
-    <svg class="gb-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 10 Q50 24 102 10"/><path class="gb-line2" d="M-2 56 Q50 70 102 56"/></svg>
-    <ul class="gb-board" aria-label="축하 글" tabindex="-1"></ul>
-  </div>
-  <div class="gb-msg" aria-live="polite"><p>사진을 누르면 그분의 한마디가 보여요.</p></div>
-  <nav class="gb-pager" aria-label="축하 글 페이지" hidden><button type="button" class="gb-prev" aria-label="이전 페이지">‹</button><span class="gb-page"></span><button type="button" class="gb-next" aria-label="다음 페이지">›</button></nav>
+  <ul class="gb-notes" aria-label="축하 쪽지" tabindex="-1"></ul>
+  <p class="gb-none" hidden>첫 번째 축하 쪽지를 걸어 주세요.</p>
+  <button type="button" class="gb-load-more" hidden>쪽지 더 보기<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button type="button" class="gb-write">축하 쪽지 남기기</button>
   <button type="button" class="admin-toggle">관리자 전용</button>
-  <dialog aria-labelledby="manage-title">
+  <dialog class="gb-sheet" aria-labelledby="gb-sheet-title">
+    <form class="gb-form">
+      <div class="gb-sheet-body">
+        <span class="gb-grab" aria-hidden="true"></span>
+        <h3 id="gb-sheet-title">축하 쪽지 쓰기</h3>
+        <div class="gb-preview" aria-hidden="true"></div>
+        <p class="gb-lead">나와 닮은 친구</p>
+        <div class="gb-presets gb-st" role="group" aria-label="캐릭터 고르기"></div>
+        <button type="button" class="gb-more" aria-expanded="false" aria-controls="gb-opts"><span>세부 설정 · 머리, 옷, 표정, 소품</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="gb-opts" id="gb-opts" hidden></div>
+        <label>이름<input name="name" required maxlength="20" autocomplete="name" /></label>
+        <label>한마디<textarea name="message" required maxlength="200" rows="3"></textarea></label>
+        <div class="emoji-picks" role="group" aria-label="축하 이모지">
+          {[['🤍','하얀 하트'], ['💐','꽃다발'], ['💍','반지'], ['🥂','건배']].map(([emoji, name]) =>
+            <button type="button" data-emoji={emoji} aria-label={name + ' 넣기'}>{emoji}</button>
+          )}
+        </div>
+        <p class="gb-form-status" role="status"></p>
+      </div>
+      <div class="gb-sheet-actions">
+        <button type="button" class="gb-close">닫기</button>
+        <button type="submit" class="gb-submit">빨랫줄에 걸기</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="gb-manage" aria-labelledby="manage-title">
     <form class="manage-form">
       <div class="manage-body">
       <h3 id="manage-title">축하글 수정·삭제</h3>
@@ -53,36 +61,67 @@ import GuestScene from './GuestScene.astro';
 <script>
   import {OPTIONS, PRESETS, avatarSvg, decode, encode, fallback, same, type Avatar} from '../lib/avatar';
   const section = document.querySelector<HTMLElement>('#guestbook')!;
-  const form = section.querySelector('form')!;
+  const sheet = section.querySelector<HTMLDialogElement>('.gb-sheet')!;
+  const form = sheet.querySelector<HTMLFormElement>('.gb-form')!;
+  const sheetBody = sheet.querySelector<HTMLElement>('.gb-sheet-body')!;
   const status = section.querySelector<HTMLElement>('.status')!;
-  const list = section.querySelector<HTMLUListElement>('.gb-board')!;
+  const formStatus = sheet.querySelector<HTMLElement>('.gb-form-status')!;
+  const list = section.querySelector<HTMLUListElement>('.gb-notes')!;
+  const none = section.querySelector<HTMLElement>('.gb-none')!;
+  const loadMore = section.querySelector<HTMLButtonElement>('.gb-load-more')!;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const nameInput = form.querySelector<HTMLInputElement>('input[name="name"]')!;
   const message = form.querySelector('textarea')!;
+  const preview = sheet.querySelector<HTMLElement>('.gb-preview')!;
+  type Entry = {id:number; name:string; message:string; editable:number; avatar?:string|null};
+
+  // A note: who wrote it on top, their words underneath; long words fold to four lines.
+  function noteCard(data: {name:string; message:string; svg:string}, tag: 'button' | 'div') {
+    const card = document.createElement(tag);
+    const who = document.createElement('span');
+    const face = document.createElement('span');
+    const name = document.createElement('span');
+    const text = document.createElement('p');
+    card.className = 'gb-note';
+    who.className = 'gb-who';
+    face.className = 'gb-face gb-st';
+    face.innerHTML = data.svg;
+    name.textContent = data.name;
+    text.textContent = data.message;
+    who.append(face, name);
+    card.append(who, text);
+    return card;
+  }
+
   for (const pick of form.querySelectorAll<HTMLButtonElement>('[data-emoji]')) {
     pick.addEventListener('click', () => {
       const emoji = pick.dataset.emoji!;
       const start = message.selectionStart;
       const end = message.selectionEnd;
       if (message.value.length - (end - start) + emoji.length > message.maxLength) {
-        status.textContent = '한마디가 길어요. 글을 조금 줄이면 이모지를 넣을 수 있어요.';
+        formStatus.textContent = '한마디가 길어요. 글을 조금 줄이면 이모지를 넣을 수 있어요.';
         return;
       }
       message.setRangeText(emoji, start, end, 'end');
       message.focus({preventScroll:true});
-      status.textContent = '';
+      formStatus.textContent = '';
+      drawPreview();
     });
   }
   // Character picker: one tap on a ready-made guest, or open the six detail rows.
-  const big = form.querySelector<HTMLElement>('.gb-big')!;
-  const pickNote = form.querySelector<HTMLElement>('.gb-pick')!;
   const presets = form.querySelector<HTMLElement>('.gb-presets')!;
   const opts = form.querySelector<HTMLElement>('.gb-opts')!;
   const more = form.querySelector<HTMLButtonElement>('.gb-more')!;
   let current: Avatar = {...PRESETS[0]};
+  function drawPreview() {
+    preview.replaceChildren(noteCard({
+      name: nameInput.value.trim() || '이름',
+      message: message.value.trim() || '한마디를 쓰면 이 쪽지에 그대로 적혀요.',
+      svg: avatarSvg(current),
+    }, 'div'));
+  }
   function renderPicker() {
     const picked = PRESETS.findIndex(p => same(p, current));
-    big.innerHTML = avatarSvg(current);
-    pickNote.textContent = picked >= 0 ? `${picked + 1}번 친구를 골랐어요. 이대로 남겨도 되고, 세부 설정에서 바꿀 수도 있어요.` : '직접 꾸민 캐릭터예요.';
     presets.innerHTML = PRESETS.map((p, i) => `<button type="button" data-preset="${i}" aria-pressed="${i === picked}" aria-label="${i + 1}번 캐릭터">${avatarSvg(p)}</button>`).join('');
     opts.innerHTML = OPTIONS.map(group => `<div class="gb-row" role="group" aria-label="${group.label}"><span>${group.label}</span>${group.items.map((item, i) => {
       const on = current[group.key] === i;
@@ -90,6 +129,7 @@ import GuestScene from './GuestScene.astro';
       return colors ? `<button type="button" class="gb-chip gb-swatch" style="background:${colors[i]}" data-key="${group.key}" data-i="${i}" aria-pressed="${on}" aria-label="${group.label} ${item}"></button>`
         : `<button type="button" class="gb-chip" data-key="${group.key}" data-i="${i}" aria-pressed="${on}">${item}</button>`;
     }).join('')}</div>`).join('');
+    drawPreview();
   }
   presets.addEventListener('click', event => {
     const pick = (event.target as Element).closest<HTMLElement>('[data-preset]');
@@ -108,44 +148,62 @@ import GuestScene from './GuestScene.astro';
     opts.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
   });
+  nameInput.addEventListener('input', drawPreview);
+  message.addEventListener('input', drawPreview);
   renderPicker();
+
   const endpoint = 'https://wedding-guestbook.ygjang.workers.dev/messages';
-  type Entry = {id:number; name:string; message:string; editable:number; avatar?:string|null};
   let adminMode = false;
-  let currentPage = 1;
   let selected: Entry | null = null;
   let pending = false;
-  const dialog = section.querySelector('dialog')!;
+  const dialog = section.querySelector<HTMLDialogElement>('.gb-manage')!;
   const manage = section.querySelector<HTMLFormElement>('.manage-form')!;
   const feedback = section.querySelector<HTMLElement>('.manage-status')!;
   const manageBody = section.querySelector<HTMLElement>('.manage-body')!;
+  // Keep both dialogs inside the visible area when the phone keyboard opens.
   let viewportFrame = 0;
-  function fitManageViewport() {
+  function fitViewport() {
     cancelAnimationFrame(viewportFrame);
     viewportFrame = requestAnimationFrame(() => {
       const viewport = window.visualViewport;
       const height = viewport?.height ?? window.innerHeight;
-      dialog.style.setProperty('--manage-height', height + 'px');
-      dialog.style.setProperty('--manage-center', ((viewport?.offsetTop ?? 0) + height / 2) + 'px');
-      if (!dialog.open) return;
+      const top = viewport?.offsetTop ?? 0;
+      for (const el of [dialog, sheet]) {
+        el.style.setProperty('--manage-height', height + 'px');
+        el.style.setProperty('--manage-center', (top + height / 2) + 'px');
+        el.style.setProperty('--sheet-bottom', Math.max(0, window.innerHeight - top - height) + 'px');
+      }
+      const box = dialog.open ? manageBody : sheet.open ? sheetBody : null;
       const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !manageBody.contains(active)) return;
-      const bounds = manageBody.getBoundingClientRect();
+      if (!box || !(active instanceof HTMLElement) || !box.contains(active)) return;
+      const bounds = box.getBoundingClientRect();
       const input = active.getBoundingClientRect();
-      if (input.bottom > bounds.bottom - 12) manageBody.scrollTop += input.bottom - bounds.bottom + 12;
-      else if (input.top < bounds.top + 12) manageBody.scrollTop -= bounds.top + 12 - input.top;
+      if (input.bottom > bounds.bottom - 12) box.scrollTop += input.bottom - bounds.bottom + 12;
+      else if (input.top < bounds.top + 12) box.scrollTop -= bounds.top + 12 - input.top;
     });
   }
-  window.visualViewport?.addEventListener('resize', fitManageViewport);
-  window.visualViewport?.addEventListener('scroll', fitManageViewport);
-  window.addEventListener('resize', fitManageViewport);
-  manage.addEventListener('focusin', fitManageViewport);
+  window.visualViewport?.addEventListener('resize', fitViewport);
+  window.visualViewport?.addEventListener('scroll', fitViewport);
+  window.addEventListener('resize', fitViewport);
+  manage.addEventListener('focusin', fitViewport);
+  form.addEventListener('focusin', fitViewport);
+
+  section.querySelector('.gb-write')!.addEventListener('click', () => {
+    formStatus.textContent = '';
+    drawPreview();
+    sheet.showModal();
+    sheetBody.scrollTop = 0;
+    fitViewport();
+  });
+  sheet.querySelector('.gb-close')!.addEventListener('click', () => sheet.close());
+  sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
+
   const field = (name:string) => manage.elements.namedItem(name) as HTMLInputElement;
   const adminToggle = section.querySelector<HTMLButtonElement>('.admin-toggle')!;
   adminToggle.addEventListener('click', () => {
     adminMode = !adminMode;
     adminToggle.textContent = adminMode ? '관리 종료' : '관리자 전용';
-    loadMessages(currentPage);
+    loadMessages();
   });
   section.querySelector('.close-manage')!.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{field('secret').value='';});
@@ -164,7 +222,7 @@ import GuestScene from './GuestScene.astro';
     section.querySelector('.secret-label')!.textContent=adminMode ? '관리자 키' : '글 관리 비밀번호';
     section.querySelector('#manage-title')!.textContent=adminMode ? '관리자 글 삭제' : '축하글 수정·삭제';
     dialog.showModal();
-    fitManageViewport();
+    fitViewport();
   }
   async function changeEntry(remove=false) {
     if(pending || !selected || !manage.reportValidity()) return;
@@ -180,28 +238,30 @@ import GuestScene from './GuestScene.astro';
       }
       dialog.close();
       status.textContent=remove?'글을 삭제했습니다.':'글을 수정했습니다.';
-      await loadMessages(currentPage);
+      document.dispatchEvent(new CustomEvent('guestbook:changed'));
+      await loadMessages();
     } catch {feedback.textContent='연결을 확인하고 다시 시도해 주세요.';}
     finally {pending=false;manage.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
   }
   manage.addEventListener('submit',event=>{event.preventDefault();changeEntry();});
   section.querySelector('.delete-entry')!.addEventListener('click',()=>changeEntry(true));
-  // Messages hang as polaroids on two red lines, eight to a page.
-  const board = section.querySelector<HTMLElement>('.gb-board-wrap')!;
-  const msgBox = section.querySelector<HTMLElement>('.gb-msg')!;
-  const pager = section.querySelector<HTMLElement>('.gb-pager')!;
-  const pageLabel = pager.querySelector<HTMLElement>('.gb-page')!;
-  const prev = pager.querySelector<HTMLButtonElement>('.gb-prev')!;
-  const next = pager.querySelector<HTMLButtonElement>('.gb-next')!;
-  let lastPages = 1;
-  function showMessage(data: Entry | null) {
-    msgBox.replaceChildren();
-    const text = document.createElement('p');
-    if (!data) { text.textContent = '사진을 누르면 그분의 한마디가 보여요.'; msgBox.append(text); return; }
-    const author = document.createElement('strong');
-    author.textContent = data.name;
-    text.textContent = data.message;
-    msgBox.append(author, text);
+
+  // Notes hang two to a row, six at a time; "더 보기" adds the next six below.
+  const PAGE = 6;
+  let page = 0;
+  let pages = 1;
+  function entry(data: Entry, fresh: boolean) {
+    const item = document.createElement('li');
+    const card = noteCard({name: data.name, message: data.message, svg: avatarSvg(decode(data.avatar) ?? fallback(data.id))}, 'button') as HTMLButtonElement;
+    card.type = 'button';
+    card.setAttribute('aria-expanded', 'false');
+    if (fresh) card.classList.add('is-new');
+    card.addEventListener('click', () => {
+      if (!card.classList.contains('long')) return;
+      const open = card.classList.toggle('open');
+      card.setAttribute('aria-expanded', String(open));
+    });
+    item.append(card);
     if (adminMode) {
       const action = document.createElement('button');
       action.type = 'button';
@@ -209,68 +269,47 @@ import GuestScene from './GuestScene.astro';
       action.textContent = '관리자 삭제';
       action.setAttribute('aria-label', data.name + '님의 글 관리자 삭제');
       action.addEventListener('click', () => openManage(data));
-      msgBox.append(action);
+      item.append(action);
     }
-  }
-  function entry(data: Entry, index: number, fresh: boolean) {
-    const item = document.createElement('li');
-    const card = document.createElement('button');
-    const photo = document.createElement('span');
-    const name = document.createElement('span');
-    const column = index % 4;
-    const tilt = ((data.id * 7) % 9) - 4;
-    item.style.left = 2 + column * 24.5 + '%';
-    // Pins sit on the sagging lines: inner cards hang a little lower than the outer ones.
-    item.style.top = (index < 4 ? 39 : 191) + (column === 1 || column === 2 ? 12 : 0) + 'px';
-    card.type = 'button';
-    card.className = 'gb-pol' + (fresh ? ' is-new' : '');
-    card.style.setProperty('--tilt', tilt + 'deg');
-    card.setAttribute('aria-pressed', 'false');
-    card.setAttribute('aria-label', data.name + '님의 한마디 보기');
-    photo.className = 'gb-photo gb-st';
-    photo.innerHTML = avatarSvg(decode(data.avatar) ?? fallback(data.id));
-    name.className = 'gb-name';
-    name.textContent = data.name;
-    card.append(photo, name);
-    card.addEventListener('click', () => {
-      list.querySelectorAll('.gb-pol').forEach(other => other.setAttribute('aria-pressed', 'false'));
-      card.setAttribute('aria-pressed', 'true');
-      showMessage(data);
-    });
-    item.append(card);
     return item;
   }
-  prev.addEventListener('click', () => loadMessages(currentPage - 1, true));
-  next.addEventListener('click', () => loadMessages(currentPage + 1, true));
+  // Only folded notes are tappable; short ones read in full already.
+  function markLong(items: Element[]) {
+    requestAnimationFrame(() => items.forEach(li => {
+      const card = li.querySelector('.gb-note')!;
+      const text = card.querySelector('p')!;
+      card.classList.toggle('long', text.scrollHeight > text.clientHeight + 2);
+    }));
+  }
   let latestRequest = 0;
-  async function loadMessages(number = 1, focusList = false, freshFirst = false) {
+  async function loadMessages(next = false, freshFirst = false) {
     const request = ++latestRequest;
+    const number = next ? page + 1 : 1;
+    loadMore.disabled = true;
     try {
-      const response = await fetch(endpoint + '?page=' + number + '&size=8');
+      const response = await fetch(endpoint + '?page=' + number + '&size=' + PAGE);
       if (!response.ok) throw new Error();
       const data: {items: Entry[]; page:number; pages:number} = await response.json();
       if (request !== latestRequest) return;
-      currentPage = data.page;
-      lastPages = data.pages;
-      list.replaceChildren(...data.items.map((item, i) => entry(item, i, freshFirst && i === 0)));
-      board.classList.toggle('one-row', data.items.length <= 4);
-      board.classList.toggle('empty', !data.items.length);
-      showMessage(null);
-      if (!data.items.length) msgBox.firstElementChild!.textContent = '첫 번째 축하를 빨랫줄에 걸어 주세요.';
-      pager.hidden = data.pages <= 1;
-      pageLabel.textContent = `${data.page} / ${data.pages}`;
-      prev.disabled = data.page <= 1;
-      next.disabled = data.page >= lastPages;
-      if (focusList) list.focus();
+      page = data.page;
+      pages = data.pages;
+      const items = data.items.map((item, i) => entry(item, freshFirst && i === 0));
+      if (next) list.append(...items); else list.replaceChildren(...items);
+      markLong(items);
+      none.hidden = list.children.length > 0;
+      loadMore.hidden = page >= pages;
+      if (next) items[0]?.querySelector<HTMLElement>('.gb-note')?.focus({preventScroll:true});
     } catch {
       if (request === latestRequest) status.textContent = '글 목록을 불러오지 못했어요. 새로고침해 주세요.';
-    }
+    } finally { loadMore.disabled = false; }
   }
+  loadMore.addEventListener('click', () => loadMessages(true));
   loadMessages();
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (button.disabled) return;
     button.disabled = true;
+    formStatus.textContent = '';
     const data = new FormData(form);
     // The guestbook service still expects a per-post secret; guests no longer pick one, so a random one is sent and only the admin key can delete.
     data.set('password', Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join(''));
@@ -279,36 +318,37 @@ import GuestScene from './GuestScene.astro';
     try {
       const response = await fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(data))});
       if (!response.ok) {
-        status.textContent = response.status === 429 ? '잠시 후 다시 남겨 주세요.' : '이름과 한마디를 확인한 뒤 다시 시도해 주세요.';
+        formStatus.textContent = response.status === 429 ? '잠시 후 다시 남겨 주세요.' : '이름과 한마디를 확인한 뒤 다시 시도해 주세요.';
         return;
       }
-
       form.reset();
       current = {...PRESETS[0]};
+      opts.hidden = true;
+      more.setAttribute('aria-expanded', 'false');
       renderPicker();
-      status.textContent = name + '님 도착! 빨랫줄과 그림에 함께 걸었어요.';
+      sheet.close();
+      status.textContent = name + '님의 쪽지를 빨랫줄에 걸었어요.';
       document.dispatchEvent(new CustomEvent('guestbook:changed'));
-      await loadMessages(1, false, true);
-    } catch { status.textContent = '연결을 확인하고 다시 시도해 주세요.'; }
+      await loadMessages(false, true);
+      list.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+    } catch { formStatus.textContent = '연결을 확인하고 다시 시도해 주세요.'; }
     finally {button.disabled = false;}
   });
 </script>
 <style>
-  .guestbook form{max-width:360px;margin:24px auto 0;text-align:left;}
-  .guestbook label{display:grid;gap:6px;margin-bottom:14px;font-size:13px;}
+  .guestbook label{display:grid;gap:6px;margin-bottom:14px;font-size:13px;text-align:left;}
   .guestbook input,.guestbook textarea{box-sizing:border-box;width:100%;padding:10px 12px;background:#fffdfa;border:1px solid var(--line);color:var(--ink);font:16px/1.5 var(--serif);border-radius:4px;}
   .guestbook .gb-submit,.guestbook .manage-actions button{width:100%;padding:12px;background:var(--ink);color:var(--paper);border:0;font:14px var(--serif);cursor:pointer;}
   .guestbook>p{margin-top:12px;font-size:13px;}
-  .emoji-picks{display:flex;gap:4px;margin:-8px 0 12px;}
+  .emoji-picks{display:flex;gap:4px;margin:-8px 0 4px;}
   .emoji-picks button{border:0;cursor:pointer;width:44px;height:44px;padding:0;background:transparent;color:var(--ink);font-size:20px;border-radius:50%;}
   .emoji-picks button:hover,.emoji-picks button:focus-visible{background:#f4efe7;}
-  .guestbook small{font:12px/1.6 var(--sans);color:#756b61;}
   .guestbook :global(.entry-manage),.guestbook .admin-toggle{border:0;cursor:pointer;width:auto;background:transparent;color:#756b61;font-size:12px;min-height:44px;padding:10px 0;}
   .guestbook .admin-toggle{margin-top:20px;}
-  dialog{box-sizing:border-box;position:fixed;inset:auto;left:50%;top:var(--manage-center,50dvh);transform:translate(-50%,-50%);margin:0;width:min(92vw,400px);max-height:calc(var(--manage-height,100dvh) - 24px);overflow:hidden;padding:0;border:1px solid #e8dfd2;border-radius:12px;background:#fffcf7;color:#372f2a;}
-  dialog[open]{display:flex;}
+  .gb-manage{box-sizing:border-box;position:fixed;inset:auto;left:50%;top:var(--manage-center,50dvh);transform:translate(-50%,-50%);margin:0;width:min(92vw,400px);max-height:calc(var(--manage-height,100dvh) - 24px);overflow:hidden;padding:0;border:1px solid #e8dfd2;border-radius:12px;background:#fffcf7;color:#372f2a;}
+  .gb-manage[open]{display:flex;}
   dialog::backdrop{background:#0006;}
-  .guestbook dialog form{margin:0;max-width:none;width:100%;min-height:0;max-height:calc(var(--manage-height,100dvh) - 26px);display:flex;flex-direction:column;}
+  .gb-manage form{margin:0;max-width:none;width:100%;min-height:0;max-height:calc(var(--manage-height,100dvh) - 26px);display:flex;flex-direction:column;}
   .manage-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 24px 8px;scroll-padding-block:12px;}
   .manage-body input,.manage-body textarea{scroll-margin-block:12px;}
   .manage-body textarea{max-height:min(160px,calc(var(--manage-height,100dvh) * .3));}
@@ -326,17 +366,47 @@ import GuestScene from './GuestScene.astro';
   [hidden]{display:none!important;}
 </style>
 <style is:global>
-  #guestbook .gb-lead{margin:0 0 10px;font:14px/1.6 var(--sans);color:var(--muted);}
-  #guestbook .gb-top{display:flex;gap:12px;align-items:center;margin-bottom:10px;}
-  #guestbook .gb-big{width:88px;height:112px;flex:none;border-radius:12px;background:#f4efe7;display:grid;place-items:center;}
-  #guestbook .gb-big svg{width:76px;height:100px;}
-  #guestbook .gb-pick{margin:0;font:13px/1.6 var(--sans);color:var(--muted);}
-  #guestbook .gb-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;}
-  #guestbook .gb-presets button{background:#f4efe7;border:1px solid transparent;border-radius:10px;padding:4px 0 2px;min-height:64px;cursor:pointer;}
-  #guestbook .gb-presets button[aria-pressed=true]{background:#fffdfa;border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset;}
-  #guestbook .gb-presets svg{width:42px;height:56px;}
+  #guestbook{--note-font:'Gowun Dodum',var(--sans);}
   #guestbook .gb-st svg{filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 3px 3px rgba(60,40,30,.22));}
-  #guestbook .gb-more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:46px;margin-bottom:12px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fffdfa;color:var(--ink);font:14px var(--sans);cursor:pointer;}
+  /* Notes on the line */
+  #guestbook .gb-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 10px;max-width:360px;margin:30px auto 0;padding:0;list-style:none;text-align:left;}
+  #guestbook .gb-notes:focus{outline:none;}
+  #guestbook .gb-notes li{position:relative;display:flex;flex-direction:column;min-width:0;}
+  #guestbook .gb-notes li:nth-child(odd)::before{content:"";position:absolute;left:-12px;top:-13px;width:calc(200% + 34px);height:12px;background:var(--green);opacity:.55;pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q50 11 100 2' fill='none' stroke='black' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q50 11 100 2' fill='none' stroke='black' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+  #guestbook .gb-note{position:relative;flex:1;display:flex;flex-direction:column;gap:8px;width:100%;margin:0;padding:14px 12px 13px;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;background:#fffdf9;box-shadow:0 1px 3px rgba(60,40,30,.07);color:var(--ink);font:inherit;text-align:left;cursor:default;}
+  #guestbook .gb-note::before{content:"";position:absolute;left:50%;top:-8px;width:6px;height:12px;margin-left:-3px;background:#c9a27a;border-radius:2px;}
+  #guestbook .gb-note.long{cursor:pointer;}
+  #guestbook .gb-note.is-new{animation:gb-drop .8s cubic-bezier(.3,1.35,.5,1);}
+  @keyframes gb-drop{0%{transform:translateY(-110px) rotate(-8deg);opacity:0;}60%{opacity:1;}}
+  #guestbook .gb-who{display:flex;align-items:center;gap:7px;min-width:0;padding-bottom:8px;border-bottom:1px dashed var(--line);font:600 12.5px/1.2 var(--sans);color:var(--ink);}
+  #guestbook .gb-who>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #guestbook .gb-face{flex:none;width:22px;height:29px;}
+  #guestbook .gb-face svg{width:22px;height:29px;display:block;}
+  #guestbook .gb-note p{margin:0;font:15px/1.65 var(--note-font);color:var(--ink);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
+  #guestbook .gb-note.open p{display:block;-webkit-line-clamp:unset;}
+  #guestbook .gb-note.long:not(.open)::after{content:"더 보기";margin-top:auto;font:600 11.5px/1 var(--sans);color:var(--green);}
+  #guestbook .gb-notes .entry-manage{align-self:center;}
+  #guestbook .gb-none{margin:28px 0 0;font:14px/1.6 var(--sans);color:var(--muted);}
+  #guestbook .gb-load-more{display:inline-flex;align-items:center;gap:4px;margin-top:24px;min-height:44px;padding:0 10px;border:0;background:none;color:var(--green);font:600 14px var(--sans);cursor:pointer;}
+  #guestbook .gb-write{display:block;width:100%;max-width:360px;min-height:52px;margin:24px auto 0;border:0;border-radius:10px;background:var(--ink);color:var(--paper);font:600 15px var(--sans);cursor:pointer;}
+  #guestbook .gb-load-more:not([hidden])+.gb-write{margin-top:12px;}
+  /* Writing sheet */
+  #guestbook .gb-sheet{box-sizing:border-box;position:fixed;inset:auto 0 var(--sheet-bottom,0) 0;margin:0 auto;width:100%;max-width:440px;max-height:calc(var(--manage-height,100dvh) - 16px);padding:0;border:0;border-radius:18px 18px 0 0;background:var(--paper);color:var(--ink);overflow:hidden;box-shadow:0 -6px 20px rgba(40,30,25,.18);}
+  #guestbook .gb-sheet[open]{display:flex;animation:gb-up .26s ease-out;}
+  @keyframes gb-up{from{transform:translateY(40px);opacity:0;}}
+  #guestbook .gb-sheet form{display:flex;flex-direction:column;width:100%;max-height:calc(var(--manage-height,100dvh) - 16px);margin:0;}
+  #guestbook .gb-sheet-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 20px 8px;text-align:left;}
+  #guestbook .gb-grab{display:block;width:38px;height:4px;margin:0 auto 10px;border-radius:2px;background:var(--line);}
+  #guestbook .gb-sheet h3{margin:0 0 6px;font:700 17px/1.4 var(--serif);text-align:center;}
+  #guestbook .gb-preview{position:relative;display:flex;justify-content:center;padding:22px 0 16px;}
+  #guestbook .gb-preview::before{content:"";position:absolute;left:0;right:0;top:6px;height:12px;background:var(--green);opacity:.55;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 3 Q50 9 100 3' fill='none' stroke='black' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 3 Q50 9 100 3' fill='none' stroke='black' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+  #guestbook .gb-preview .gb-note{width:62%;flex:none;}
+  #guestbook .gb-lead{margin:0 0 8px;font:600 12.5px/1.4 var(--sans);color:var(--ink);}
+  #guestbook .gb-presets{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:8px;}
+  #guestbook .gb-presets button{background:transparent;border:1px solid transparent;border-radius:8px;padding:4px 0 2px;min-height:48px;cursor:pointer;}
+  #guestbook .gb-presets button[aria-pressed=true]{background:#fffdfa;border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset;}
+  #guestbook .gb-presets svg{width:100%;max-width:34px;height:auto;}
+  #guestbook .gb-more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;margin-bottom:12px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fffdfa;color:var(--ink);font:14px var(--sans);cursor:pointer;}
   #guestbook .gb-more svg{transition:transform .2s;}
   #guestbook .gb-more[aria-expanded=true] svg{transform:rotate(180deg);}
   #guestbook .gb-opts{display:flex;flex-direction:column;gap:8px;margin:-2px 0 14px;}
@@ -346,28 +416,9 @@ import GuestScene from './GuestScene.astro';
   #guestbook .gb-chip[aria-pressed=true]{border-color:var(--green);color:var(--green);box-shadow:0 0 0 1px var(--green) inset;}
   #guestbook .gb-swatch{width:34px;min-width:34px;height:34px;padding:0;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px var(--line);}
   #guestbook .gb-swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--green);}
-  #guestbook .gb-board-wrap{position:relative;max-width:360px;height:330px;margin:24px auto 0;border-radius:12px;background:#f4efe7;border:1px solid var(--line);overflow:hidden;}
-  #guestbook .gb-board-wrap.one-row{height:180px;}
-  #guestbook .gb-board-wrap.one-row .gb-line2,#guestbook .gb-board-wrap.empty .gb-line2{display:none;}
-  #guestbook .gb-board-wrap.empty{height:80px;}
-  #guestbook .gb-lines{position:absolute;left:0;top:0;width:100%;height:330px;pointer-events:none;}
-  #guestbook .gb-lines path{fill:none;stroke:var(--green);stroke-width:1.5;vector-effect:non-scaling-stroke;}
-  #guestbook .gb-board{position:absolute;inset:0;margin:0;padding:0;list-style:none;}
-  #guestbook .gb-board li{position:absolute;width:23%;}
-  #guestbook .gb-pol{position:relative;display:block;width:100%;padding:5px 5px 4px;border:0;background:#fff;box-shadow:0 3px 8px rgba(60,40,30,.18);transform:rotate(var(--tilt));transform-origin:50% -6px;cursor:pointer;font:inherit;}
-  #guestbook .gb-pol::before{content:"";position:absolute;left:50%;top:-7px;width:8px;height:12px;margin-left:-4px;background:#c9a27a;border-radius:2px;}
-  #guestbook .gb-pol[aria-pressed=true]{outline:2px solid var(--green);}
-  #guestbook .gb-pol.is-new{animation:gb-drop .7s cubic-bezier(.3,1.4,.5,1);}
-  @keyframes gb-drop{from{transform:translateY(-120px) rotate(-12deg);}}
-  #guestbook .gb-photo{display:grid;place-items:center;aspect-ratio:1;background:#f4efe7;}
-  #guestbook .gb-photo svg{width:72%;height:auto;}
-  #guestbook .gb-name{display:block;margin-top:2px;font:11px/1.5 var(--sans);color:var(--ink);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  #guestbook .gb-msg{max-width:360px;margin:12px auto 0;padding:12px 14px;box-sizing:border-box;background:#fffcf7;border:1px solid #e8dfd2;border-radius:8px;text-align:left;word-break:keep-all;overflow-wrap:anywhere;}
-  #guestbook .gb-msg strong{display:block;color:#6b5144;font:600 13px/1.6 var(--sans);}
-  #guestbook .gb-msg p{margin:0;color:#372f2a;font:16px/1.7 var(--serif);white-space:pre-wrap;}
-  #guestbook .gb-msg strong+p{margin-top:4px;}
-  #guestbook .gb-pager{display:flex;justify-content:center;align-items:center;gap:12px;margin:12px auto 0;font:14px var(--sans);color:var(--muted);}
-  #guestbook .gb-pager button{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:#fffdfa;color:var(--ink);font:18px var(--sans);cursor:pointer;}
-  #guestbook .gb-pager button:disabled{opacity:.35;cursor:default;}
-  @media (prefers-reduced-motion: reduce){#guestbook .gb-pol.is-new{animation:none;}}
+  #guestbook .gb-form-status{margin:0;min-height:1em;font:13px/1.5 var(--sans);color:#805348;}
+  #guestbook .gb-sheet-actions{display:flex;gap:8px;flex-shrink:0;padding:12px 20px max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper);}
+  #guestbook .gb-close{flex:0 0 30%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:#fffdfa;color:var(--ink);font:600 15px var(--sans);cursor:pointer;}
+  #guestbook .gb-sheet .gb-submit{flex:1;min-height:48px;border-radius:10px;font:600 15px var(--sans);}
+  @media (prefers-reduced-motion: reduce){#guestbook .gb-note.is-new,#guestbook .gb-sheet[open]{animation:none;}}
 </style>
