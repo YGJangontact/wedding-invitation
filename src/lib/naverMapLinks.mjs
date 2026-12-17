@@ -1,19 +1,25 @@
 // Official schemes: https://guide.ncloud-docs.com/docs/ko/application-maps-url-scheme-vpc
 // Android fallback: https://developer.chrome.com/docs/android/intents
-// Place and transit links copied from the venue's NAVER listing.
+// Place and directions links copied from the venue's NAVER listing.
 const name = encodeURIComponent('채플웨딩홀 아벤티움');
 const lat = 37.5608188, lng = 126.9682259;
 export const venueUrl = 'https://map.naver.com/p/entry/place/37117082';
-export const routeUrl = `https://map.naver.com/p/directions/-/3zhfyY,2ALP5N,${name},37117082,PLACE_POI/-/transit`;
+const routeBase = `https://map.naver.com/p/directions/-/3zhfyY,2ALP5N,${name},37117082,PLACE_POI/-/`;
+export const routes = [
+  {label:'대중교통', url:routeBase+'transit', app:'public'},
+  {label:'자가용', url:routeBase+'car', app:'car'},
+  {label:'도보', url:routeBase+'walk', app:'walk'},
+];
 
 export function mapDestination(webUrl, pageUrl, userAgent, maxTouchPoints = 0) {
   const url = new URL(webUrl);
   if (url.origin !== 'https://map.naver.com') return null;
+  const route = routes.find(item => item.url === url.href);
   let action;
   if (url.href === venueUrl) {
     action = `place?lat=${lat}&lng=${lng}&name=${name}`;
-  } else if (url.href === routeUrl) {
-    action = `route/public?dlat=${lat}&dlng=${lng}&dname=${name}`;
+  } else if (route) {
+    action = `route/${route.app}?dlat=${lat}&dlng=${lng}&dname=${name}`;
   } else if (url.pathname.startsWith('/p/search/')) {
     const query = decodeURIComponent(url.pathname.slice('/p/search/'.length));
     if (!query) return null;

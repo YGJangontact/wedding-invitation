@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {routeUrl,mapDestination,installNaverMapLinks} from './naverMapLinks.mjs';
+import {routes,mapDestination,installNaverMapLinks} from './naverMapLinks.mjs';
 const web='https://map.naver.com/p/search/'+encodeURIComponent('우리은행 ATM 한경미디어지점');
 const page='https://ygjangontact.github.io/wedding-invitation/';
 test('Android Kakao intent preserves Korean query and web fallback',()=>{
@@ -66,11 +66,27 @@ test('a new gesture cancels the previous automatic web redirect',()=>{
 });
 test('venue and transit use the same destination without hardcoding the start',()=>{
  const place=mapDestination('https://map.naver.com/p/entry/place/37117082',page,'iPhone KAKAOTALK');
- const route=mapDestination(routeUrl,page,'Android KAKAOTALK');
+ const route=mapDestination(routes[0].url,page,'Android KAKAOTALK');
  assert.ok(place?.startsWith('nmap://place?'));
  assert.ok(route?.startsWith('intent://route/public?'));
  const a=new URL(place).searchParams,b=new URL(route).searchParams;
  for(const key of ['lat','lng','name']){
   assert.ok(a.get(key));assert.equal(a.get(key),b.get('d'+key));assert.equal(b.has('s'+key),false);
+ }
+});
+
+test('each transport choice keeps its mode and destination on mobile and web',()=>{
+ for(const [label,webMode,appMode] of [['대중교통','transit','public'],['자가용','car','car'],['도보','walk','walk']]){
+  const {url}=routes.find(r=>r.label===label);
+  assert.ok(url.endsWith(',37117082,PLACE_POI/-/'+webMode));
+  for(const ua of ['Android KAKAOTALK','iPhone KAKAOTALK']){
+   const dest=new URL(mapDestination(url,page,ua));
+   assert.equal(dest.host+dest.pathname,'route/'+appMode);
+   assert.equal(dest.searchParams.get('dname'),'채플웨딩홀 아벤티움');
+   assert.equal(dest.searchParams.get('dlat'),'37.5608188');
+   assert.equal(dest.searchParams.get('dlng'),'126.9682259');
+   assert.equal(dest.searchParams.has('slat'),false);
+   if(ua.startsWith('Android'))assert.ok(dest.hash.includes('S.browser_fallback_url='+encodeURIComponent(url)+';end'));
+  }
  }
 });
