@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mapDestination,installNaverMapLinks} from './naverMapLinks.mjs';
+import {routeUrl,mapDestination,installNaverMapLinks} from './naverMapLinks.mjs';
 const web='https://map.naver.com/p/search/'+encodeURIComponent('우리은행 ATM 한경미디어지점');
 const page='https://ygjangontact.github.io/wedding-invitation/';
 test('Android Kakao intent preserves Korean query and web fallback',()=>{
@@ -56,4 +56,21 @@ test('blocked scheme exception falls back immediately; cleanup cancels pending w
  const h=harness();h.win.location.assign=url=>{if(url.startsWith('nmap:'))throw Error('blocked');h.urls.push(url);};
  h.click();assert.deepEqual(h.urls,[web]);assert.equal(h.timers.size,0);
  const other=harness();other.click();other.dispose();other.tick();assert.equal(other.urls.length,1);
+});
+
+test('a new gesture cancels the previous automatic web redirect',()=>{
+ for(const type of ['pointerdown','keydown','wheel']){
+  const h=harness();h.click();h.doc.dispatchEvent(new Event(type));h.tick();
+  assert.equal(h.urls.length,1,type);
+ }
+});
+test('venue and transit use the same destination without hardcoding the start',()=>{
+ const place=mapDestination('https://map.naver.com/p/entry/place/37117082',page,'iPhone KAKAOTALK');
+ const route=mapDestination(routeUrl,page,'Android KAKAOTALK');
+ assert.ok(place?.startsWith('nmap://place?'));
+ assert.ok(route?.startsWith('intent://route/public?'));
+ const a=new URL(place).searchParams,b=new URL(route).searchParams;
+ for(const key of ['lat','lng','name']){
+  assert.ok(a.get(key));assert.equal(a.get(key),b.get('d'+key));assert.equal(b.has('s'+key),false);
+ }
 });

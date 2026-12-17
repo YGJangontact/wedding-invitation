@@ -1,14 +1,28 @@
 // Official schemes: https://guide.ncloud-docs.com/docs/ko/application-maps-url-scheme-vpc
 // Android fallback: https://developer.chrome.com/docs/android/intents
+// Place and transit links copied from the venue's NAVER listing.
+const name = encodeURIComponent('채플웨딩홀 아벤티움');
+const lat = 37.5608188, lng = 126.9682259;
+export const venueUrl = 'https://map.naver.com/p/entry/place/37117082';
+export const routeUrl = `https://map.naver.com/p/directions/-/3zhfyY,2ALP5N,${name},37117082,PLACE_POI/-/transit`;
+
 export function mapDestination(webUrl, pageUrl, userAgent, maxTouchPoints = 0) {
   const url = new URL(webUrl);
-  if (url.origin !== 'https://map.naver.com' || !url.pathname.startsWith('/p/search/')) return null;
-  const query = decodeURIComponent(url.pathname.slice('/p/search/'.length));
-  if (!query) return null;
-  const params = 'query=' + encodeURIComponent(query) + '&appname=' + encodeURIComponent(pageUrl);
-  const scheme = 'nmap://search?' + params;
+  if (url.origin !== 'https://map.naver.com') return null;
+  let action;
+  if (url.href === venueUrl) {
+    action = `place?lat=${lat}&lng=${lng}&name=${name}`;
+  } else if (url.href === routeUrl) {
+    action = `route/public?dlat=${lat}&dlng=${lng}&dname=${name}`;
+  } else if (url.pathname.startsWith('/p/search/')) {
+    const query = decodeURIComponent(url.pathname.slice('/p/search/'.length));
+    if (!query) return null;
+    action = 'search?query=' + encodeURIComponent(query);
+  } else return null;
+  action += '&appname=' + encodeURIComponent(pageUrl);
+  const scheme = 'nmap://' + action;
   if (/Android/i.test(userAgent)) {
-    return 'intent://search?' + params +
+    return 'intent://' + action +
       '#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;' +
       'package=com.nhn.android.nmap;S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
   }
@@ -20,7 +34,9 @@ export function mapDestination(webUrl, pageUrl, userAgent, maxTouchPoints = 0) {
 // unexpectedly replaces the invitation. A second tap cancels the previous attempt.
 export function installNaverMapLinks(win = window, doc = document) {
   let cancelPending = () => {};
+  const interruptions = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
   function onClick(event) {
+    cancelPending();
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const anchor = event.target?.closest?.('a[href]');
     if (!anchor) return;
@@ -31,16 +47,18 @@ export function installNaverMapLinks(win = window, doc = document) {
     } catch { return; }
     if (!destination) return; // Desktop and JS-free links retain normal web navigation.
     event.preventDefault();
-    cancelPending();
     const webUrl = anchor.href;
     let timer;
     const cancel = () => {
       win.clearTimeout(timer);
+      for (const type of interruptions) doc.removeEventListener(type, cancel, true);
+      cancelPending = () => {};
       doc.removeEventListener('visibilitychange', onVisibility);
       win.removeEventListener('pagehide', cancel);
     };
     const onVisibility = () => { if (doc.hidden) cancel(); };
     cancelPending = cancel;
+    for (const type of interruptions) doc.addEventListener(type, cancel, {capture:true, passive:true});
     doc.addEventListener('visibilitychange', onVisibility);
     win.addEventListener('pagehide', cancel);
     timer = win.setTimeout(() => {

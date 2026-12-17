@@ -6,7 +6,7 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
   <div class="map-interaction-frame">
     <div id="venue-map" aria-label="아벤티움 위치를 표시하는 네이버 지도" inert></div>
   </div>
-  <button class="map-unlock" hidden aria-pressed="false">지도를 클릭해 이동·확대하기</button>
+  <div class="map-tools"><button class="map-unlock" hidden aria-pressed="false">지도를 클릭해 이동·확대하기</button><button class="map-home" type="button" hidden aria-label="예식장 지도 원위치">원위치</button></div>
   <p class="map-status" role="status">네이버 지도를 불러오는 중입니다.</p>
   <slot />
 </div>
@@ -18,8 +18,8 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
   const host = document.querySelector<HTMLElement>('#venue-map')!;
   const unlock = shell.querySelector<HTMLButtonElement>('.map-unlock')!;
   const reset = () => { host.inert=true; unlock.hidden=false; unlock.textContent='지도를 클릭해 이동·확대하기'; unlock.setAttribute('aria-pressed','false'); };
-  const activate = () => {if(host.dataset.ready!=='true')return;host.inert=false;unlock.textContent='지도 조작 중 · 바깥을 누르면 종료돼요';unlock.setAttribute('aria-pressed','true');};
-  unlock.addEventListener('click',activate);
+  const activate = () => {if(host.dataset.ready!=='true')return;host.inert=false;unlock.textContent='지도 조작 종료';unlock.setAttribute('aria-pressed','true');};
+  unlock.addEventListener('click',()=>unlock.getAttribute('aria-pressed')==='true'?reset():activate());
   shell.querySelector('.map-interaction-frame')?.addEventListener('click',activate);
   document.addEventListener('pointerdown',e=>{if(!host.inert&&!shell.contains(e.target as Node))reset();});
   document.addEventListener('focusin',e=>{if(!host.inert&&!shell.contains(e.target as Node))reset();});
@@ -52,6 +52,9 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
           if(failed) return;
           clearTimeout(timer);
           status.textContent = ''; status.hidden = true; // the address row below the map already names the hall
+          const home = shell.querySelector<HTMLButtonElement>('.map-home')!;
+          home.hidden = false;
+          home.addEventListener('click',()=>{map.setZoom(16);map.setCenter(point);reset();});
           reset();
           host.dataset.ready = 'true';
         });
@@ -66,6 +69,10 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
   observer.observe(shell);
 </script>
 <style>
+ .map-tools{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;}
+ .map-tools button{margin:0;padding:4px;min-height:44px;font-size:12px;}
+ .map-tools .map-home{border:0;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap;}
+ .map-home[hidden]{display:none;}
  .map-interaction-frame{position:relative;}
  .map-interaction-frame:has([inert]){cursor:pointer;touch-action:pan-y;}
  .map-unlock{display:block;margin:12px auto 0;padding:9px 14px;border:0;background:transparent;color:#65563e;font:12px/1.6 var(--serif);cursor:pointer;text-decoration:underline;text-underline-offset:4px;}

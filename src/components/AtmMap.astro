@@ -4,7 +4,7 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
 ---
 <div class="atm-map-shell" data-client={clientId} data-venue-address={wedding.address} data-points={JSON.stringify(wedding.nearbyAtms)}>
   <div class="atm-map-frame"><div id="atm-map" aria-label={`예식장 300m 이내 ATM ${wedding.nearbyAtms.length}곳의 위치를 표시한 네이버 지도`}></div></div>
-  <button class="atm-map-unlock" type="button" aria-pressed="false" hidden>지도를 눌러 이동·확대하기</button>
+  <div class="map-tools"><button class="atm-map-unlock" type="button" aria-pressed="false" hidden>지도를 눌러 이동·확대하기</button><button class="map-home" type="button" hidden aria-label="ATM 지도 원위치">원위치</button></div>
   <p class="atm-map-status" role="status">ATM 지도를 불러오는 중입니다.</p>
   <p class="atm-map-caption">예식장 기준 직선 300m 이내 · 1번 ATM은 예식장과 같은 건물 1층입니다.</p>
 </div>
@@ -20,21 +20,22 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  const points:Point[]=JSON.parse(shell.dataset.points!);
  let started=false, ready=false, map:any, n:any, bounds:any;
  const lock=()=>{map?.setOptions({draggable:false,scrollWheel:false,pinchZoom:false,keyboardShortcuts:false});frame.classList.add('is-locked');unlock.setAttribute('aria-pressed','false');unlock.textContent='지도를 눌러 이동·확대하기';};
- const activate=()=>{if(!ready)return;map.setOptions({draggable:true,pinchZoom:true,keyboardShortcuts:true});frame.classList.remove('is-locked');unlock.setAttribute('aria-pressed','true');unlock.textContent='지도 조작 중 · 바깥을 누르면 종료돼요';};
- unlock.addEventListener('click',activate);
+ const activate=()=>{if(!ready)return;map.setOptions({draggable:true,pinchZoom:true,keyboardShortcuts:true});frame.classList.remove('is-locked');unlock.setAttribute('aria-pressed','true');unlock.textContent='지도 조작 종료';};
+ unlock.addEventListener('click',()=>unlock.getAttribute('aria-pressed')==='true'?lock():activate());
  // A tap opens the place; a drag or pinch must never follow its link.
  let gesture:{id:number;x:number;y:number;moved:boolean}|null=null;
- let suppressLinksUntil=0;
+ let suppressClick=false;
  frame.addEventListener('pointerdown',e=>{
-  if(gesture){gesture.moved=true;suppressLinksUntil=Date.now()+700;return;}
+  if(gesture){gesture.moved=true;suppressClick=true;return;}
+  suppressClick=false;
   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
  },true);
  document.addEventListener('pointermove',e=>{
   if(gesture && e.pointerId===gesture.id && Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.moved=true;
  },true);
  const finishGesture=(e:PointerEvent)=>{
-  if(!gesture)return;
-  if(gesture.moved || e.type==='pointercancel')suppressLinksUntil=Date.now()+700;
+  if(!gesture || e.pointerId!==gesture.id)return;
+  if(gesture.moved || e.type==='pointercancel' || Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)suppressClick=true;
   gesture=null;
  };
  document.addEventListener('pointerup',finishGesture,true);
@@ -42,7 +43,7 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  frame.addEventListener('dragstart',e=>e.preventDefault());
  frame.addEventListener('click',e=>{
   const link=(e.target as Element).closest('.atm-number-pin');
-  if(Date.now()<suppressLinksUntil){e.preventDefault();e.stopImmediatePropagation();return;}
+  if(suppressClick && e.detail!==0){e.preventDefault();e.stopImmediatePropagation();return;}
   if(!link)activate();
  },true);
  document.addEventListener('pointerdown',e=>{if(!shell.contains(e.target as Node))lock();});
@@ -51,7 +52,10 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  function resize(){
   if(!map||!frame.clientWidth||!details.open)return;
   map.setSize(new n.Size(frame.clientWidth,270));
-  if(bounds){map.fitBounds(bounds,{top:110,right:120,bottom:35,left:120});map.setZoom(frame.clientWidth<250?15:16);map.panBy(new n.Point(15,0));}
+  if(!bounds)return;
+  map.setZoom(frame.clientWidth>=346?17:16);
+  map.setCenter(bounds.getCenter());
+  map.panBy(new n.Point(12,-34),{duration:0});
  }
  async function start(){
   if(started){resize();return;}started=true;
@@ -79,12 +83,15 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
     pin.target='_blank';pin.rel='noopener noreferrer';
     pin.setAttribute('aria-label',(index+1)+'. '+points[index].mapLabel+' 네이버 지도 열기');
     pin.className='atm-number-pin';
-    pin.textContent=String(index+1);
+    const number=document.createElement('span');
+    number.className='atm-pin-face';
+    number.textContent=String(index+1);
+    pin.append(number);
     const label=document.createElement('span');
     label.className='atm-marker-label'+(index===0?' label-right':'');
     label.textContent=points[index].mapLabel;
     pin.append(label);
-    const marker=new n.Marker({map,position,title:(index+1)+'. '+points[index].name,icon:{content:pin.outerHTML,anchor:new n.Point(15,65)}});
+    new n.Marker({map,position,title:(index+1)+'. '+points[index].name,icon:{content:pin.outerHTML,anchor:new n.Point(22,72)}});
 
    });
    const venueIndex=points.findIndex(point=>point.address===shell.dataset.venueAddress);
@@ -94,6 +101,9 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
    resize();
    const timer=setTimeout(()=>{if(!ready)fail();},15000);
    n.Event.once(map,'tilesloaded',()=>{
+    const home=shell.querySelector<HTMLButtonElement>('.map-home')!;
+    home.hidden=false;
+    home.addEventListener('click',()=>{resize();lock();});
     clearTimeout(timer);ready=true;unlock.hidden=false;lock();
     status.hidden=resolved.every(Boolean);
     status.textContent=resolved.every(Boolean)?'':'일부 위치를 표시하지 못했어요. 아래 지도 링크를 이용해 주세요.';
@@ -106,8 +116,12 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  if(details.open)start();
 </script>
 <style>
+ .map-tools{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;}
+ .map-tools button{margin:0;padding:4px;min-height:44px;font-size:12px;}
+ .map-tools .map-home{border:0;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap;}
+ .map-home[hidden]{display:none;}
  .atm-map-shell{margin:18px 0 12px;}
- .atm-map-frame{border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+ .atm-map-frame{margin-inline:-12px;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
  #atm-map{width:100%;height:270px;}
  #atm-map[hidden]{display:none;}
  .atm-map-frame.is-locked{cursor:pointer;touch-action:pan-y;}
@@ -115,11 +129,13 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  .atm-map-unlock[hidden]{display:none;}
  .atm-map-shell .atm-map-status,.atm-map-shell .atm-map-caption{font-size:11px;line-height:1.6;margin:6px 0;color:var(--muted);word-break:keep-all;}
  :global(.atm-venue-label){display:block;width:104px;padding:5px 0;border:1px solid #b59a7b;border-radius:14px;background:#fffcf5;color:#594835;text-align:center;font:600 12px/16px sans-serif;box-sizing:border-box;box-shadow:0 2px 6px #0001;}
- :global(.atm-number-pin){position:relative;display:block;text-decoration:none;cursor:pointer;width:30px;height:30px;border:2px solid white;border-radius:50%;background:#655445;color:white;text-align:center;font:600 14px/26px sans-serif;box-shadow:0 2px 7px #0003;box-sizing:border-box;}
- :global(.atm-number-pin)::after{content:"";position:absolute;left:50%;top:27px;transform:translateX(-50%);width:2px;height:32px;background:#655445;}
- :global(.atm-number-pin)::before{content:"";position:absolute;left:50%;top:56px;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid #655445;}
- :global(.atm-marker-label){position:absolute;top:0;right:34px;display:block;width:max-content;padding:5px 6px;border:1px solid #d9cdbf;border-radius:5px;background:#fffdf8;color:#514438;white-space:nowrap;font:500 11px/16px sans-serif;box-shadow:0 1px 4px #0001;}
- :global(.atm-marker-label.label-right){right:auto;left:34px;}
-@media(max-width:350px){.atm-map-frame{margin-inline:-12px;}:global(.atm-marker-label){font-size:10px;padding-inline:4px;}}
+ :global(.atm-number-pin){position:relative;display:block;text-decoration:none;cursor:pointer;width:44px;height:44px;padding:7px;box-sizing:border-box;}
+ :global(.atm-pin-face){display:block;width:30px;height:30px;border:2px solid white;border-radius:50%;background:#655445;color:white;text-align:center;font:600 14px/26px sans-serif;box-shadow:0 2px 7px #0003;box-sizing:border-box;}
+ :global(.atm-number-pin)::after{content:"";position:absolute;left:50%;top:36px;pointer-events:none;transform:translateX(-50%);width:2px;height:32px;background:#655445;}
+ :global(.atm-number-pin)::before{content:"";position:absolute;left:50%;top:65px;pointer-events:none;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid #655445;}
+ :global(.atm-marker-label){position:absolute;top:8px;right:42px;display:block;width:max-content;padding:5px 6px;border:1px solid #d9cdbf;border-radius:5px;background:#fffdf8;color:#514438;white-space:nowrap;font:500 11px/16px sans-serif;box-shadow:0 1px 4px #0001;}
+ :global(.atm-marker-label.label-right){right:auto;left:42px;}
+:global(.atm-marker-label)::after{content:"";position:absolute;inset:-8px -2px;}
+@media(max-width:370px){.atm-map-frame{margin-inline:-22px;}:global(.atm-marker-label){font-size:10px;padding-inline:3px;right:39px;}:global(.atm-marker-label.label-right){right:auto;left:39px;}}
 </style>
 
