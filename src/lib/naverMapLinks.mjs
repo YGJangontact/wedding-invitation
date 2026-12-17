@@ -29,9 +29,8 @@ export function mapDestination(webUrl, pageUrl, userAgent, maxTouchPoints = 0) {
   if (url.origin !== 'https://map.naver.com') return null;
   const route = routes.find(item => item.url === url.href);
   let action;
-  if (url.href === venueUrl) {
-    action = `place?lat=${lat}&lng=${lng}&name=${name}`;
-  } else if (route) {
+  // Leave venue details as an HTTPS place link; nmap://place only drops a pin.
+  if (route) {
     action = `route/${route.app}?dlat=${lat}&dlng=${lng}&dname=${name}`;
   } else if (url.pathname.startsWith('/p/search/')) {
     const query = decodeURIComponent(url.pathname.slice('/p/search/'.length));

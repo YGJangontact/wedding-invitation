@@ -349,17 +349,6 @@ section {
 .venue-card .muted {
   font-size: 10px;
 }
-.map-links {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.map-links a {
-  flex: 1;
-  border: 1px solid var(--line);
-  padding: 12px 6px;
-  font-size: 12px;
-}
 .transport-pending {
   text-align: left;
   border-bottom: 1px solid var(--line);
@@ -735,7 +724,6 @@ dialog img {
 .location .venue-floor { font-size: 15px; }
 .location .street-address { max-width: none; font-size: 15px; line-height: 1.9; }
 .address-copy { margin-top: 12px; min-height: 44px; padding: 8px 20px; border: 1px solid #a5b49d; border-radius: 6px; background: var(--paper); font-size: 14px; }
-.location .map-links a { min-height: 48px; font-size: 14px; display: flex; justify-content: center; align-items: center; }
 .travel-options { margin-top: 28px; border-top: 1px solid var(--line); }
 .travel-options details { padding: 0; }
 .travel-options summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px 0; min-height: 72px; }

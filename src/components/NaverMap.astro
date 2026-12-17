@@ -1,29 +1,47 @@
 ---
+import { venueUrl } from '../lib/naverMapLinks.mjs';
 import { wedding } from '../data/wedding';
 const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
 ---
 <div class="naver-map-shell" data-map-client={clientId} data-map-address={wedding.address}>
   <div class="map-interaction-frame">
-    <div id="venue-map" aria-label="아벤티움 위치를 표시하는 네이버 지도" inert></div>
+    <div id="venue-map" aria-label="아벤티움 위치를 표시하는 네이버 지도"></div>
   </div>
   <div class="map-tools"><button class="map-unlock" hidden aria-pressed="false">지도를 클릭해 이동·확대하기</button><button class="map-home" type="button" hidden aria-label="예식장 지도 원위치">원위치</button></div>
   <p class="map-status" role="status">네이버 지도를 불러오는 중입니다.</p>
-  <slot />
+  <a class="venue-fallback" hidden href={venueUrl} target="_blank" rel="noopener noreferrer">네이버 지도에서 아벤티움 보기 ↗</a>
 </div>
 <script>
+  import {bindMapGestures} from '../lib/mapGestures';
+  import {venueUrl} from '../lib/naverMapLinks.mjs';
   import {loadNaverMaps} from "../lib/naverMaps";
   // Browser SDK Client ID only. Never embed the Naver Client Secret.
   const shell = document.querySelector<HTMLElement>('.naver-map-shell')!;
   const status = shell.querySelector<HTMLElement>('.map-status')!;
   const host = document.querySelector<HTMLElement>('#venue-map')!;
   const unlock = shell.querySelector<HTMLButtonElement>('.map-unlock')!;
-  const reset = () => { host.inert=true; unlock.hidden=false; unlock.textContent='지도를 클릭해 이동·확대하기'; unlock.setAttribute('aria-pressed','false'); };
-  const activate = () => {if(host.dataset.ready!=='true')return;host.inert=false;unlock.textContent='지도 조작 종료';unlock.setAttribute('aria-pressed','true');};
-  unlock.addEventListener('click',()=>unlock.getAttribute('aria-pressed')==='true'?reset():activate());
-  shell.querySelector('.map-interaction-frame')?.addEventListener('click',activate);
-  document.addEventListener('pointerdown',e=>{if(!host.inert&&!shell.contains(e.target as Node))reset();});
-  document.addEventListener('focusin',e=>{if(!host.inert&&!shell.contains(e.target as Node))reset();});
-  shell.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.inert){reset();unlock.focus({preventScroll:true});}});
+  const frame = shell.querySelector<HTMLElement>('.map-interaction-frame')!;
+  let interactive = false;
+  let map: {setOptions(options: Record<string, boolean>): void} | undefined;
+  function setInteractive(enabled: boolean) {
+    if (!map || host.dataset.ready !== 'true') return;
+    interactive = enabled;
+    map.setOptions({draggable:enabled, pinchZoom:enabled, keyboardShortcuts:enabled, scrollWheel:false});
+    frame.classList.toggle('is-locked', !enabled);
+    unlock.hidden = false;
+    unlock.textContent = enabled ? '지도 조작 종료' : '지도를 눌러 이동·확대하기';
+    unlock.setAttribute('aria-pressed', String(enabled));
+  }
+  unlock.addEventListener('click',()=>setInteractive(!interactive));
+  bindMapGestures(frame,()=>setInteractive(true));
+  const lockOutside = (event:Event) => {
+    if(interactive && !shell.contains(event.target as Node)) setInteractive(false);
+  };
+  document.addEventListener('pointerdown',lockOutside);
+  document.addEventListener('focusin',lockOutside);
+  shell.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && interactive){setInteractive(false);unlock.focus({preventScroll:true});}
+  });
   let failed = false;
   let timer: ReturnType<typeof setTimeout>;
   const fail = () => {
@@ -31,7 +49,8 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
     clearTimeout(timer);
     host.hidden = true;
     unlock.hidden = true;
-    status.textContent = '지도를 불러오지 못했어요. 아래 네이버 지도에서 위치와 길찾기를 확인해 주세요.';
+    status.textContent = '지도를 불러오지 못했어요.';
+    shell.querySelector<HTMLAnchorElement>('.venue-fallback')!.hidden = false;
   };
   async function start() {
     if (!shell.dataset.mapClient) { fail(); return; }
@@ -46,19 +65,28 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
         const address = addresses[0];
         if (!address.roadAddress?.includes('청파로 464')) { fail(); return; }
         const point = new n.LatLng(Number(address.y), Number(address.x));
-        const map = new n.Map(host, {center:point,zoom:16,scrollWheel:false,zoomControl:true,zoomControlOptions:{position:n.Position.TOP_RIGHT}});
-        new n.Marker({map,position:point,title:'아벤티움 · 브라운스톤서울 3층',icon:{content:'<div class="map-pin"><span class="map-pin-name">아벤티움</span><span class="map-pin-dot"></span></div>',anchor:new n.Point(44,43)}});
-        n.Event.once(map,'tilesloaded',()=>{
+        const venueMap = new n.Map(host, {center:point,zoom:16,draggable:false,pinchZoom:false,keyboardShortcuts:false,scrollWheel:false,zoomControl:true,zoomControlOptions:{position:n.Position.TOP_RIGHT}});
+        map = venueMap;
+        const marker = document.createElement('a');
+        marker.className = 'map-pin';
+        marker.href = venueUrl;
+        marker.target = '_blank';
+        marker.rel = 'noopener noreferrer';
+        marker.draggable = false;
+        marker.setAttribute('aria-label','아벤티움 네이버 지도 상세 페이지 열기');
+        marker.innerHTML = '<span class="map-pin-name">아벤티움 <span aria-hidden="true">↗</span></span><span class="map-pin-dot"></span>';
+        new n.Marker({map:venueMap,position:point,title:'아벤티움 · 네이버 지도 상세 보기',icon:{content:marker.outerHTML,anchor:new n.Point(44,43)}});
+        n.Event.once(venueMap,'tilesloaded',()=>{
           if(failed) return;
           clearTimeout(timer);
           status.textContent = ''; status.hidden = true; // the address row below the map already names the hall
           const home = shell.querySelector<HTMLButtonElement>('.map-home')!;
           home.hidden = false;
-          home.addEventListener('click',()=>{map.setZoom(16);map.setCenter(point);reset();});
-          reset();
+          home.addEventListener('click',()=>{venueMap.setZoom(16);venueMap.setCenter(point);setInteractive(false);});
           host.dataset.ready = 'true';
+          setInteractive(false);
         });
-        new ResizeObserver(()=>map.setSize(new n.Size(host.clientWidth,host.clientHeight))).observe(host);
+        new ResizeObserver(()=>venueMap.setSize(new n.Size(host.clientWidth,host.clientHeight))).observe(host);
       });
     } catch { fail(); }
   }
@@ -74,8 +102,10 @@ const clientId = import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  .map-tools .map-home{border:0;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap;}
  .map-home[hidden]{display:none;}
  .map-interaction-frame{position:relative;}
- .map-interaction-frame:has([inert]){cursor:pointer;touch-action:pan-y;}
+ .map-interaction-frame.is-locked{cursor:pointer;touch-action:pan-y;}
  .map-unlock{display:block;margin:12px auto 0;padding:9px 14px;border:0;background:transparent;color:#65563e;font:12px/1.6 var(--serif);cursor:pointer;text-decoration:underline;text-underline-offset:4px;}
  .map-unlock[hidden]{display:none;}
  .map-unlock:focus-visible{outline:2px solid #766647;outline-offset:2px;}
+ .map-interaction-frame :global(a.map-pin){cursor:pointer;text-decoration:none;}
+ .venue-fallback:not([hidden]){display:inline-flex;align-items:center;min-height:44px;font-size:13px;text-underline-offset:3px;}
 </style>

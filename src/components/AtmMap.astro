@@ -9,6 +9,7 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
   <p class="atm-map-caption">예식장 기준 직선 300m 이내 · 1번 ATM은 예식장과 같은 건물 1층입니다.</p>
 </div>
 <script>
+ import {bindMapGestures} from '../lib/mapGestures';
  import {loadNaverMaps} from '../lib/naverMaps';
  const shell=document.querySelector<HTMLElement>('.atm-map-shell')!;
  const host=shell.querySelector<HTMLElement>('#atm-map')!;
@@ -22,30 +23,7 @@ const clientId=import.meta.env.PUBLIC_NAVER_MAP_CLIENT_ID || '';
  const lock=()=>{map?.setOptions({draggable:false,scrollWheel:false,pinchZoom:false,keyboardShortcuts:false});frame.classList.add('is-locked');unlock.setAttribute('aria-pressed','false');unlock.textContent='지도를 눌러 이동·확대하기';};
  const activate=()=>{if(!ready)return;map.setOptions({draggable:true,pinchZoom:true,keyboardShortcuts:true});frame.classList.remove('is-locked');unlock.setAttribute('aria-pressed','true');unlock.textContent='지도 조작 종료';};
  unlock.addEventListener('click',()=>unlock.getAttribute('aria-pressed')==='true'?lock():activate());
- // A tap opens the place; a drag or pinch must never follow its link.
- let gesture:{id:number;x:number;y:number;moved:boolean}|null=null;
- let suppressClick=false;
- frame.addEventListener('pointerdown',e=>{
-  if(gesture){gesture.moved=true;suppressClick=true;return;}
-  suppressClick=false;
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
- },true);
- document.addEventListener('pointermove',e=>{
-  if(gesture && e.pointerId===gesture.id && Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.moved=true;
- },true);
- const finishGesture=(e:PointerEvent)=>{
-  if(!gesture || e.pointerId!==gesture.id)return;
-  if(gesture.moved || e.type==='pointercancel' || Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)suppressClick=true;
-  gesture=null;
- };
- document.addEventListener('pointerup',finishGesture,true);
- document.addEventListener('pointercancel',finishGesture,true);
- frame.addEventListener('dragstart',e=>e.preventDefault());
- frame.addEventListener('click',e=>{
-  const link=(e.target as Element).closest('.atm-number-pin');
-  if(suppressClick && e.detail!==0){e.preventDefault();e.stopImmediatePropagation();return;}
-  if(!link)activate();
- },true);
+ bindMapGestures(frame,activate);
  document.addEventListener('pointerdown',e=>{if(!shell.contains(e.target as Node))lock();});
  document.addEventListener('focusin',e=>{if(!shell.contains(e.target as Node))lock();});
  shell.addEventListener('keydown',e=>{if(e.key==='Escape'){lock();unlock.focus({preventScroll:true});}});

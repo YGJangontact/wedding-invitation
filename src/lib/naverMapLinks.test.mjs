@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {tmapUrl,routes,mapDestination,installMapLinks} from './naverMapLinks.mjs';
+import {venueUrl,tmapUrl,routes,mapDestination,installMapLinks} from './naverMapLinks.mjs';
 const web='https://map.naver.com/p/search/'+encodeURIComponent('우리은행 ATM 한경미디어지점');
 const page='https://ygjangontact.github.io/wedding-invitation/';
 test('Android Kakao intent preserves Korean query and web fallback',()=>{
@@ -64,14 +64,15 @@ test('a new gesture cancels the previous automatic web redirect',()=>{
   assert.equal(h.urls.length,1,type);
  }
 });
-test('venue and transit use the same destination without hardcoding the start',()=>{
- const place=mapDestination('https://map.naver.com/p/entry/place/37117082',page,'iPhone KAKAOTALK');
- const route=mapDestination(routes[0].url,page,'Android KAKAOTALK');
- assert.ok(place?.startsWith('nmap://place?'));
- assert.ok(route?.startsWith('intent://route/public?'));
- const a=new URL(place).searchParams,b=new URL(route).searchParams;
- for(const key of ['lat','lng','name']){
-  assert.ok(a.get(key));assert.equal(a.get(key),b.get('d'+key));assert.equal(b.has('s'+key),false);
+test('venue marker keeps the actual place listing instead of redirecting to a coordinate pin',()=>{
+ assert.equal(venueUrl,'https://map.naver.com/p/entry/place/37117082');
+ for(const ua of ['Android KAKAOTALK','iPhone KAKAOTALK','Windows']){
+  assert.equal(mapDestination(venueUrl,page,ua),null);
+ }
+ for(const {url} of routes){
+  assert.ok(url.includes(',37117082,PLACE_POI/'));
+  const params=new URL(mapDestination(url,page,'iPhone KAKAOTALK')).searchParams;
+  for(const key of ['slat','slng','sname'])assert.equal(params.has(key),false);
  }
 });
 
