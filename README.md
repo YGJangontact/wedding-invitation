@@ -79,7 +79,8 @@ GitHub Actions 빌드에서만 `/wedding-invitation` 경로를 적용하며 로�
 - 기존 신한 ATM 좌표(37.5596775,126.9632742)는 예식장에서 직선 약 455m이므로 제외. 근거 https://kr.near-place.com/atm-nearby-sinhan-eunhaeng-atm-chungjeongloyeog-8-chungjeong-ro-seodaemun-gu
 - 건물 기준 거리이며 실제 기기·출입구까지의 보행 거리를 의미하지 않음. 목록과 지도는 동일 데이터의 2곳만 표시. 범위 밖으로 안내할 수 있는 '주변 ATM 더 찾기'는 제거.
 
-## 네이버 지도 앱 연결 (2026-11-16)
+## 지도 앱 연결
+- 길찾기에서 대중교통·자가용·도보를 선택한 뒤 네이버 지도 또는 카카오맵을 연다. 자가용에는 티맵 앱도 표시한다. 티맵이 없으면 다른 지도를 직접 선택한다. 카카오맵은 앱에서 ep/by, 웹에서 rt/rt2/target으로 연결한다. https://apis.map.kakao.com/ios_v2/docs/getting-started/urlscheme/
 - 네이버 지도는 채플웨딩홀 아벤티움(장소 37117082), 길찾기는 대중교통·자가용·도보 중 선택한 방식으로 같은 도착지에 연결. 앱은 건물 좌표와 예식장 이름을 사용하고 출발지는 지도 앱에 맡긴다. 웹은 출발지 선택이 필요할 수 있다. 주차장과 ATM은 검색 링크를 사용한다.
 - Android: 사용자 탭 안에서 nmap Intent 실행, browser_fallback_url은 동일 장소 웹 검색 주소.
 - iOS/iPadOS: nmap 실행 후 2.2초 동안 페이지가 계속 보이면 해당 웹 지도로 이동. 새 터치, 키 입력, 휠 동작이 있으면 대기를 취소한다. 앱으로 전환되어 hidden/pagehide가 발생하면 대기 취소; 복귀할 때 웹으로 강제 이동하지 않음.

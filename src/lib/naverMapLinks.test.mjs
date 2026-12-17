@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {routes,mapDestination,installNaverMapLinks} from './naverMapLinks.mjs';
+import {tmapUrl,routes,mapDestination,installMapLinks} from './naverMapLinks.mjs';
 const web='https://map.naver.com/p/search/'+encodeURIComponent('우리은행 ATM 한경미디어지점');
 const page='https://ygjangontact.github.io/wedding-invitation/';
 test('Android Kakao intent preserves Korean query and web fallback',()=>{
@@ -25,7 +25,7 @@ function harness(ua='iPhone KAKAOTALK'){
  const timers=new Map();let serial=0;
  win.setTimeout=fn=>{timers.set(++serial,fn);return serial;};
  win.clearTimeout=id=>timers.delete(id);
- const dispose=installNaverMapLinks(win,doc);
+ const dispose=installMapLinks(win,doc);
  const click=(prevented=false)=>{
   const e=new Event('click',{cancelable:true});e.button=0;
   Object.defineProperty(e,'target',{value:{closest:()=>({href:web})}});
@@ -89,4 +89,26 @@ test('each transport choice keeps its mode and destination on mobile and web',()
    if(ua.startsWith('Android'))assert.ok(dest.hash.includes('S.browser_fallback_url='+encodeURIComponent(url)+';end'));
   }
  }
+});
+
+test('Kakao keeps the selected mode, destination and fallback for both mobile platforms',()=>{
+ for(const [label,mode,webMode] of [['대중교통','publictransit','traffic'],['자가용','car','car'],['도보','foot','walk']]){
+  const {kakao}=routes.find(r=>r.label===label);
+  assert.equal(new URL(kakao).searchParams.get('target'),webMode);
+  assert.equal(mapDestination(kakao,page,'Windows'),null);
+  for(const ua of ['Android KAKAOTALK','iPhone KAKAOTALK']){
+   const link=new URL(mapDestination(kakao,page,ua));
+   assert.equal(link.searchParams.get('by'),mode);
+   assert.equal(link.searchParams.get('ep'),'37.5608188,126.9682259');
+   if(ua.startsWith('Android'))assert.ok(link.hash.includes('S.browser_fallback_url='+encodeURIComponent(kakao)+';end'));
+   else assert.equal(link.protocol,'kakaomap:');
+  }
+ }
+});
+test('TMAP driving link uses longitude for X and latitude for Y',()=>{
+ const dest=new URL(tmapUrl);
+ assert.equal(dest.protocol,'tmap:');
+ assert.equal(dest.searchParams.get('goalx'),'126.9682259');
+ assert.equal(dest.searchParams.get('goaly'),'37.5608188');
+ assert.equal(dest.searchParams.get('goalname'),'채플웨딩홀 아벤티움');
 });

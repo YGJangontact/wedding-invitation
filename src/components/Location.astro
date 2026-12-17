@@ -2,7 +2,7 @@
 import { wedding as w } from '../data/wedding';
 import NaverMap from './NaverMap.astro';
 import AtmMap from './AtmMap.astro';
-import { venueUrl, routes } from '../lib/naverMapLinks.mjs';
+import { venueUrl, routes, tmapUrl } from '../lib/naverMapLinks.mjs';
 const query = encodeURIComponent(w.venue);
 const parkingQuery = encodeURIComponent('서울특별시 중구 칠패로 5 서소문공원 주차장');
 ---
@@ -31,9 +31,20 @@ const parkingQuery = encodeURIComponent('서울특별시 중구 칠패로 5 서�
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3 14 21 10.5 13.5 3 10Z" /></svg>
       현재 위치에서 길찾기
     </summary>
-    <div class="route-options" role="group" aria-label="네이버 지도 교통수단 선택">
-      {routes.map(({label,url}) => <a href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}
+    <div class="route-options" role="radiogroup" aria-label="이동 수단">
+      {routes.map(({label,app},i) => <label>
+        <input type="radio" name="travel-mode" value={app} checked={i===0} />
+        <span>{label}</span>
+      </label>)}
     </div>
+    {routes.map(({label,url,app,kakao}) => (
+      <div class="route-apps" data-mode={app} role="group" aria-label={label+' 길찾기 앱 선택'}>
+        <a href={url} target="_blank" rel="noopener noreferrer">네이버 지도</a>
+        <a href={kakao} target="_blank" rel="noopener noreferrer">카카오맵</a>
+        {app==='car' && <a href={tmapUrl}>티맵 앱</a>}
+      </div>
+    ))}
+    <p hidden data-tmap-hint role="status">티맵은 휴대폰에 앱이 설치되어 있어야 열려요. 열리지 않으면 위의 다른 지도를 선택해 주세요.</p>
   </details>
   <div class="travel-options">
     {w.transport.map((item,i)=><details open={i===0}>
@@ -63,8 +74,10 @@ const parkingQuery = encodeURIComponent('서울특별시 중구 칠패로 5 서�
   </div>
 </section>
 <script>
-  import { installNaverMapLinks } from '../lib/naverMapLinks.mjs';
-  installNaverMapLinks();
+  import { installMapLinks } from '../lib/naverMapLinks.mjs';
+  installMapLinks();
+  const hint = document.querySelector<HTMLElement>('[data-tmap-hint]');
+  document.querySelector('.route-options')?.addEventListener('change',()=>{if(hint)hint.hidden=true;});
 </script>
 <style>
   .venue-route { margin:8px 0 0; padding:0; border:1px solid var(--line); color:var(--ink); }
@@ -73,9 +86,21 @@ const parkingQuery = encodeURIComponent('서울특별시 중구 칠패로 5 서�
   .venue-route summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1px 1px 0; transform:translateY(-2px) rotate(45deg); }
   .venue-route[open] summary::after { transform:translateY(2px) rotate(225deg); }
   .route-options { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--line); }
-  .route-options a { display:grid; place-items:center; min-height:48px; font-size:14px; color:inherit; text-decoration:none; word-break:keep-all; }
-  .route-options a+a { border-left:1px solid var(--line); }
-  .route-options a:is(:active,:focus-visible) { background:color-mix(in srgb,var(--green) 12%,transparent); }
+  .route-options label { position:relative; cursor:pointer; }
+  .route-options input { position:absolute; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  .route-options span,.route-apps a { display:grid; place-items:center; min-height:48px; font-size:14px; text-align:center; word-break:keep-all; }
+  .route-options span { color:var(--muted); border-bottom:2px solid transparent; }
+  .route-options input:checked+span { color:var(--green); border-color:currentColor; font-weight:600; }
+  .route-options input:focus-visible+span { outline:2px solid currentColor; outline-offset:-3px; }
+  .route-apps { display:none; grid-auto-flow:column; grid-auto-columns:1fr; border-top:1px solid var(--line); }
+  .venue-route:has(input[value="public"]:checked) [data-mode="public"],
+  .venue-route:has(input[value="car"]:checked) [data-mode="car"],
+  .venue-route:has(input[value="walk"]:checked) [data-mode="walk"] { display:grid; }
+  .route-apps a { color:var(--ink); font-size:13px; text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--line); }
+  .route-apps a+a { border-left:1px solid var(--line); }
+  .venue-route [data-tmap-hint] { margin:0; padding:8px 12px 12px; color:var(--muted); font-size:12px; line-height:1.6; word-break:keep-all; }
+  .venue-route:not(:has(input[value="car"]:checked)) [data-tmap-hint] { display:none; }
+  @media(max-width:350px){.route-apps a {font-size:12px;letter-spacing:-.04em;}}
   .venue-route svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linejoin:round; }
   .atm-list { display:grid;gap:8px;margin:16px 0 8px; }
   .atm-list a { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:4px;text-decoration:none;color:var(--ink); }
