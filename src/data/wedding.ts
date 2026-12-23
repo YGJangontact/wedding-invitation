@@ -1,7 +1,7 @@
 // 이름과 사진은 준비된 뒤 이 파일에서 바꾸세요. 사진은 public/photos/에 넣습니다.
 // 이 저장소는 공개입니다. 전화번호와 계좌번호는 여기에 적지 마세요. 지워도 git 기록에 남습니다.
 export const wedding = {
-  names: ["", ""],
+  names: ["장영걸", "김지현"],
   // 부모님 성함(초대 글 아래). child와 부모님 중 한 분 이상을 채운 줄만 나타납니다.
   parents: [
     { father: "", mother: "", relation: "아들", child: "" },
