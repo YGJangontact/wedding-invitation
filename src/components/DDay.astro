@@ -5,7 +5,7 @@ const kstDay = (d: Date) => Date.parse(new Intl.DateTimeFormat('en-CA', { timeZo
 const left = Math.round((kstDay(new Date(w.date)) - kstDay(new Date())) / 864e5);
 const label = left > 0 ? `D-${left}` : left === 0 ? 'D-DAY' : `D+${-left}`;
 ---
-<div class="dday" data-date={w.date}>
+<div class="dday" data-date={w.date} data-thanks={w.thanksFrom}>
   <strong class="dday-num">{label}</strong>
   <span class="dday-line" aria-live="off">결혼식까지 <b data-k="d">{Math.max(0, left)}</b>일 <b data-k="h">00</b>시간 <b data-k="m">00</b>분 <b class="dday-sec" data-k="s">00</b>초</span>
 </div>
@@ -24,7 +24,7 @@ const label = left > 0 ? `D-${left}` : left === 0 ? 'D-DAY' : `D+${-left}`;
       num.textContent = days > 0 ? `D-${days}` : days === 0 ? 'D-DAY' : `D+${-days}`;
       const ms = when.getTime() - now.getTime();
       if (ms <= 0) {
-        line.textContent = days === 0 ? '오늘, 저희 결혼합니다' : `부부가 된 지 ${-days}일째예요`;
+        line.textContent = days === 0 ? (document.documentElement.dataset.phase === 'after' || real >= new Date(box.dataset.thanks!) ? '오늘, 저희 부부가 되었어요' : '오늘, 저희 결혼합니다') : `부부가 된 지 ${-days}일째예요`;
         return;
       }
       const v: Record<string, string> = { d: String(Math.floor(ms / 864e5)), h: pad(Math.floor(ms / 36e5) % 24), m: pad(Math.floor(ms / 6e4) % 60), s: pad(Math.floor(ms / 1e3) % 60) };

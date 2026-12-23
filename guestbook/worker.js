@@ -20,6 +20,17 @@ export default {
         const size = Number(new URL(request.url).searchParams.get('size') ?? 5);
         if (!Number.isSafeInteger(size) || size < 1 || size > 12) return reply({}, 400);
         const pageSize = size;
+        // "더 보기" sends the last id it shows, so notes added or removed meanwhile never repeat or skip one.
+        const cursor = new URL(request.url).searchParams.get('before');
+        if (cursor !== null) {
+          const before = Number(cursor);
+          if (!Number.isSafeInteger(before) || before < 1) return reply({}, 400);
+          const {results} = await env.DB.prepare(
+            'SELECT id, name, message, avatar FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?'
+          ).bind(before, pageSize + 1).all();
+          const more = results.length > pageSize;
+          return reply({items: results.slice(0, pageSize), page: number, pages: more ? number + 1 : number});
+        }
         const {total} = await env.DB.prepare('SELECT COUNT(*) AS total FROM messages').first();
         const pages = Math.max(1, Math.ceil(total / pageSize));
         const page = Math.min(number, pages);
@@ -46,10 +57,11 @@ export default {
     if (deleting) {
       const valid = typeof body?.adminToken === 'string' && Boolean(env.ADMIN_TOKEN) && equal(await digest(body.adminToken), await digest(env.ADMIN_TOKEN));
       if (!valid) return reply({},403);
-      const row = await env.DB.prepare('SELECT id FROM messages WHERE id = ?').bind(Number(match[1])).first();
-      if (!row) return reply({},404);
-      await env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(row.id).run();
-      return reply({ok:true});
+      // SQLite reuses the id of a deleted last note, so the note on the admin's screen must match too.
+      if (typeof body.name !== 'string' || typeof body.message !== 'string') return reply({},400);
+      const row = await env.DB.prepare('DELETE FROM messages WHERE id = ? AND name = ? AND message = ? RETURNING id')
+        .bind(Number(match[1]),body.name,body.message).first();
+      return row ? reply({ok:true}) : reply({},404);
     }
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     const message = typeof body?.message === 'string' ? body.message.trim() : '';

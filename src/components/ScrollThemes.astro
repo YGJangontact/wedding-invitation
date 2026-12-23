@@ -52,7 +52,7 @@
       d += ` L${x} ${yK - 150} C${x} ${yK - 60} ${cx} ${yK - 90} ${cx} ${yK}`
         + ` C${cx} ${yK + 40} ${cx - 23} ${yK + 54} ${cx - 23} ${yK + 32} C${cx - 23} ${yK + 10} ${cx + 23} ${yK + 10} ${cx + 23} ${yK + 32} C${cx + 23} ${yK + 54} ${cx} ${yK + 50} ${cx} ${yK + 90}`;
       svg.setAttribute('width', String(width));
-      svg.setAttribute('height', String(main.scrollHeight));
+      svg.setAttribute('height', String(main.offsetHeight)); // scrollHeight would count this svg and never shrink
       path.setAttribute('d', d);
       tips.forEach(tip => tip.setAttribute('d', d));
       total = path.getTotalLength();

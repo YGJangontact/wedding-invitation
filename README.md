@@ -59,6 +59,22 @@ GitHub Actions 빌드에서만 `/wedding-invitation` 경로를 적용하며 로�
 - 기존 DB에는 guestbook/migrations/0001_passwords.sql을 한 번 적용합니다. 새 DB는 guestbook/schema.sql로 생성합니다. 두 파일을 같은 DB에 중복 적용하지 않습니다.
 - Worker 배포는 npx wrangler deploy --config guestbook/wrangler.jsonc로 별도 수행합니다. main push 자동 배포는 정적 청첩장에 적용됩니다.
 - 로컬 API 검증: Node 24 이상에서 node --test guestbook/worker.test.mjs (메모리 SQLite, 운영 데이터 변경 없음).
+- 관리자 삭제는 글 번호와 함께 화면에 보이는 이름·내용까지 맞아야 지웁니다. 가장 최근 글을 지우면 다음 글이 같은 번호를 받기 때문입니다.
+
+### 방명록 백업과 복구
+- 삭제한 글은 DB에서 바로 사라집니다. 글을 지우기 전, 예식 전날, 예식 당일 밤에 백업합니다.
+- 백업에는 하객 이름과 글이 들어 있습니다. 이 저장소는 공개이므로 반드시 저장소 밖 폴더에 저장합니다. 실수로 안에 두어도 git에서 빠지도록 파일 이름은 .dump.sql로 끝냅니다.
+  `npx wrangler d1 export wedding-guestbook --remote --config guestbook/wrangler.jsonc --output <저장소 밖 경로>\guestbook-날짜.dump.sql`
+- 글 하나만 살릴 때: 백업 파일에서 그 글의 INSERT 줄을 찾아 name, message, avatar만 넣는 SQL을 저장소 밖에 만들고 실행합니다. id는 빼야 새 글과 겹치지 않습니다. 살린 글은 맨 앞에 나타납니다.
+  `npx wrangler d1 execute wedding-guestbook --remote --config guestbook/wrangler.jsonc --file <저장소 밖 경로>\restore.dump.sql`
+- 전체를 되돌릴 때: D1 Time Travel은 무료 요금제 7일, 유료 30일 안의 시점으로 DB 전체를 되돌립니다. 그 시점 뒤에 올라온 글도 함께 사라지므로 먼저 위 방법으로 지금 상태를 백업합니다.
+  `npx wrangler d1 time-travel info wedding-guestbook --config guestbook/wrangler.jsonc --timestamp <시각>`
+  `npx wrangler d1 time-travel restore wedding-guestbook --config guestbook/wrangler.jsonc --timestamp <시각>`
+
+### Worker 되돌리기
+- `npx wrangler rollback <버전 ID> --config guestbook/wrangler.jsonc`. 코드만 되돌리며 D1의 글은 그대로입니다.
+- 2026-12-23에 배포한 버전 824c40e4까지만 되돌립니다. 그 전 버전은 글마다 비밀번호를 요구해, 지금 화면에서는 새 글이 등록되지 않습니다.
+- 824c40e4는 번호만 보고 글을 지웁니다. 이 버전으로 되돌린 동안에는 글을 지우기 직전에 관리 화면을 새로고침합니다.
 
 
 ## ATM 안내 근거 (2026-11-16)

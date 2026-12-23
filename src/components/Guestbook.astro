@@ -222,9 +222,9 @@ import GuestScene from './GuestScene.astro';
     pending=true;
     manage.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);
     try {
-      const result=await fetch(endpoint+'/'+selected.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminToken:field('secret').value})});
+      const result=await fetch(endpoint+'/'+selected.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminToken:field('secret').value,name:selected.name,message:selected.message})});
       if(!result.ok) {
-        feedback.textContent=result.status===429 ? '시도가 많아요. 1분 뒤 다시 시도해 주세요.' : result.status===404 ? '이미 삭제된 글입니다.' : result.status===403 ? '관리자 키를 확인해 주세요.' : '연결을 확인해 주세요.';
+        feedback.textContent=result.status===429 ? '시도가 많아요. 1분 뒤 다시 시도해 주세요.' : result.status===404 ? '이미 삭제된 글이에요. 새로고침해 주세요.' : result.status===403 ? '관리자 키를 확인해 주세요.' : '연결을 확인해 주세요.';
         return;
       }
       dialog.close();
@@ -240,6 +240,7 @@ import GuestScene from './GuestScene.astro';
   const PAGE = 6;
   let page = 0;
   let pages = 1;
+  let lastId = 0;
   function entry(data: Entry, fresh: boolean) {
     const item = document.createElement('li');
     const card = noteCard({name: data.name, message: data.message, svg: avatarSvg(decode(data.avatar) ?? fallback(data.id))}, 'button') as HTMLButtonElement;
@@ -277,12 +278,13 @@ import GuestScene from './GuestScene.astro';
     const number = next ? page + 1 : 1;
     loadMore.disabled = true;
     try {
-      const response = await fetch(endpoint + '?page=' + number + '&size=' + PAGE);
+      const response = await fetch(endpoint + '?page=' + number + '&size=' + PAGE + (next && lastId ? '&before=' + lastId : ''));
       if (!response.ok) throw new Error();
       const data: {items: Entry[]; page:number; pages:number} = await response.json();
       if (request !== latestRequest) return;
       page = data.page;
       pages = data.pages;
+      lastId = data.items.at(-1)?.id ?? lastId;
       const items = data.items.map((item, i) => entry(item, freshFirst && i === 0));
       if (next) list.append(...items); else list.replaceChildren(...items);
       markLong(items);
