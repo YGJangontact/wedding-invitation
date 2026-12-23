@@ -40,20 +40,17 @@ import GuestScene from './GuestScene.astro';
   <dialog class="gb-manage" aria-labelledby="manage-title">
     <form class="manage-form">
       <div class="manage-body">
-      <h3 id="manage-title">축하글 수정·삭제</h3>
-      <div class="delete-preview" hidden>
+      <h3 id="manage-title">관리자 글 삭제</h3>
+      <div class="delete-preview">
         <span>삭제할 축하글</span>
         <strong class="preview-author"></strong>
         <p class="preview-message"></p>
       </div>
-      <label class="edit-field">이름<input name="editName" maxlength="20" required /></label>
-      <label class="edit-field">한마디<textarea name="editMessage" maxlength="200" rows="4" required></textarea></label>
-      <label><span class="secret-label">글 관리 비밀번호</span><input name="secret" type="password" required maxlength="128" autocomplete="off" /></label>
+      <label><span>관리자 키</span><input name="secret" type="password" required maxlength="128" autocomplete="off" /></label>
       <p class="manage-status" role="status"></p>
       </div>
       <div class="manage-actions">
-        <button type="submit" class="save-edit">수정 저장</button>
-        <button type="button" class="delete-entry">삭제</button>
+        <button type="submit" class="delete-entry">삭제</button>
         <button type="button" class="close-manage">취소</button>
       </div>
     </form>
@@ -74,7 +71,7 @@ import GuestScene from './GuestScene.astro';
   const nameInput = form.querySelector<HTMLInputElement>('input[name="name"]')!;
   const message = form.querySelector('textarea')!;
   const preview = sheet.querySelector<HTMLElement>('.gb-preview')!;
-  type Entry = {id:number; name:string; message:string; editable:number; avatar?:string|null};
+  type Entry = {id:number; name:string; message:string; avatar?:string|null};
 
   // A note: who wrote it on top, their words underneath; long words fold to four lines.
   function noteCard(data: {name:string; message:string; svg:string}, tag: 'button' | 'div') {
@@ -212,42 +209,32 @@ import GuestScene from './GuestScene.astro';
   dialog.addEventListener('close',()=>{field('secret').value='';});
   function openManage(data:Entry) {
     selected=data;
-    manage.querySelector<HTMLElement>('.delete-preview')!.hidden=!adminMode;
     manage.querySelector('.preview-author')!.textContent=data.name;
     manage.querySelector('.preview-message')!.textContent=data.message;
-    field('editName').value=data.name;
-    field('editMessage').value=data.message;
     field('secret').value='';
     feedback.textContent='';
-    manage.querySelectorAll<HTMLElement>('.edit-field,.save-edit').forEach(el=>el.hidden=adminMode);
-    field('editName').required=!adminMode;
-    field('editMessage').required=!adminMode;
-    section.querySelector('.secret-label')!.textContent=adminMode ? '관리자 키' : '글 관리 비밀번호';
-    section.querySelector('#manage-title')!.textContent=adminMode ? '관리자 글 삭제' : '축하글 수정·삭제';
     dialog.showModal();
     fitViewport();
   }
-  async function changeEntry(remove=false) {
+  async function deleteEntry() {
     if(pending || !selected || !manage.reportValidity()) return;
-    if(remove && !confirm('이 축하글을 삭제할까요? 삭제하면 되돌릴 수 없습니다.')) return;
+    if(!confirm('이 축하글을 삭제할까요? 삭제하면 되돌릴 수 없습니다.')) return;
     pending=true;
     manage.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);
     try {
-      const payload = adminMode ? {adminToken:field('secret').value} : {password:field('secret').value,name:field('editName').value,message:field('editMessage').value};
-      const result=await fetch(endpoint+'/'+selected.id,{method:remove?'DELETE':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const result=await fetch(endpoint+'/'+selected.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminToken:field('secret').value})});
       if(!result.ok) {
-        feedback.textContent=result.status===429 ? '시도가 많아요. 1분 뒤 다시 시도해 주세요.' : result.status===404 ? '이미 삭제된 글입니다.' : result.status===403 ? '비밀번호 또는 관리자 키를 확인해 주세요.' : '입력 내용과 연결을 확인해 주세요.';
+        feedback.textContent=result.status===429 ? '시도가 많아요. 1분 뒤 다시 시도해 주세요.' : result.status===404 ? '이미 삭제된 글입니다.' : result.status===403 ? '관리자 키를 확인해 주세요.' : '연결을 확인해 주세요.';
         return;
       }
       dialog.close();
-      status.textContent=remove?'글을 삭제했습니다.':'글을 수정했습니다.';
+      status.textContent='글을 삭제했습니다.';
       document.dispatchEvent(new CustomEvent('guestbook:changed'));
       await loadMessages();
     } catch {feedback.textContent='연결을 확인하고 다시 시도해 주세요.';}
     finally {pending=false;manage.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
   }
-  manage.addEventListener('submit',event=>{event.preventDefault();changeEntry();});
-  section.querySelector('.delete-entry')!.addEventListener('click',()=>changeEntry(true));
+  manage.addEventListener('submit',event=>{event.preventDefault();deleteEntry();});
 
   // Notes hang two to a row, six at a time; "더 보기" adds the next six below.
   const PAGE = 6;
@@ -314,8 +301,6 @@ import GuestScene from './GuestScene.astro';
     button.disabled = true;
     formStatus.textContent = '';
     const data = new FormData(form);
-    // The guestbook service still expects a per-post secret; guests no longer pick one, so a random one is sent and only the admin key can delete.
-    data.set('password', Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join(''));
     data.set('avatar', encode(current));
     const name = String(data.get('name') ?? '').trim();
     try {
