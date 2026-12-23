@@ -10,10 +10,16 @@ Node 22.23.4 이상에서 `npm.cmd ci`, `npm.cmd run dev`를 실행하고 http:/
 
 ## 수정할 곳
 
-- `src/data/wedding.ts`: 이름, 예식일시, 장소, 인사말, 사진, 교통, 연락처, 계좌.
+- `src/data/wedding.ts`: 이름, 예식일시, 장소, 인사말, 사진, 교통, 부모님 성함, 감사 화면으로 바뀌는 시각(thanksFrom).
 - `public/photos/`: 사용할 사진을 넣고 `/photos/파일명.jpg`로 참조.
 - `src/styles/global.css`: 색상, 글꼴, 여백.
 - `src/pages/index.astro`: 화면 구성 및 기본 상호작용.
+
+### 연락처와 계좌
+
+- 저장소가 공개이고 git 기록은 지워지지 않으므로 전화번호와 계좌번호를 코드·README·커밋에 넣지 않습니다.
+- 공개 범위를 정한 뒤 방명록 Worker의 D1에 저장하고 버튼을 눌렀을 때 불러오는 방식으로 만듭니다(아직 구현 전). 이 방식도 청첩장 링크를 아는 사람은 볼 수 있습니다.
+- 입력용 SQL, 시험 자료, 방명록 백업(D1 export)은 저장소 밖에 둡니다. 실수를 막기 위해 guestbook/private/와 *.dump.sql은 git에서 제외합니다.
 
 미입력 연락처와 계좌는 숨깁니다. 지도는 도로명 주소로 검색하며, 별관 주차장 링크는 서소문공원 주차장으로 별도 연결합니다. 참고 사이트의 사진·문구·개인정보는 복사하지 않았습니다. 초대 문구는 수정 가능한 초안입니다.
 
@@ -27,11 +33,11 @@ GitHub Actions 빌드에서만 `/wedding-invitation` 경로를 적용하며 로�
 공개 전: 이름·사진·문구 확정, 주소·홀·교통 공식 확인, 실제 휴대폰 검증, 공유 미리보기 이미지 설정, 시안 배너와 noindex 제거 여부 결정. 방명록은 Cloudflare Worker와 D1에 저장합니다. 사진 업로드·참석 응답 저장 기능은 없습니다. Google Fonts 로드 실패 시 시스템 기본 서체를 사용합니다.
 # 디자인 비교와 네이버 지도
 
-- `/designs/`: 여섯 테마 비교. 기존 기본 화면과 URL은 유지합니다.
+- 예전 시안은 `src/pages/_designs/`에 보관하며 배포하지 않습니다. 다시 보려면 로컬에서 폴더 이름을 `designs`로 바꿉니다. 아래 주소는 그때의 주소입니다.
 - `/designs/garden-refined/`: 식물 선화와 간결한 첫 화면의 봄의 정원 개선안
 - `/designs/ribbon/`: 리본과 편지 형태의 화이트 리본
 - `/designs/editorial/`: 큰 대표 사진 영역과 좌측 정렬의 에디토리얼 포토
-- `/` 또는 `/designs/garden/`: 봄의 정원
+- `/designs/garden/`: 봄의 정원
 - `/designs/classic/`: 클래식 초대장
 - `/designs/minimal/`: 미니멀
 - 여섯 화면은 `src/components/Invitation.astro`와 `src/data/wedding.ts`를 공유합니다. 상단의 접힌 메뉴에서 디자인을 바꿀 수 있습니다. 테마 목록은 `src/data/themes.ts`, 추가 시안의 표지는 `NewHero.astro`에서 관리합니다.
@@ -43,11 +49,11 @@ GitHub Actions 빌드에서만 `/wedding-invitation` 경로를 적용하며 로�
 
 
 ## 방명록 관리
-- 하객은 로그인 없이 이름·한마디·관리용 비밀번호(6~128자)를 입력합니다.
-- 글 아래 수정·삭제에서 작성 당시 비밀번호로 확인합니다. 비밀번호 복구 기능은 없으며, 비밀번호 없는 기존 글은 관리자만 삭제할 수 있습니다.
+- 하객은 로그인 없이 이름·한마디·캐릭터만 입력합니다. 관리용 비밀번호는 화면이 무작위로 만들어 보내고 보관하지 않습니다.
+- 하객은 글을 직접 수정·삭제할 수 없습니다. 관리자가 삭제하고, 고칠 때는 삭제한 뒤 새로 남깁니다(관리자 키는 삭제만 가능).
 - 비밀번호는 글별 무작위 salt와 PBKDF2-SHA256(100,000회)로 저장하고 목록에는 반환하지 않습니다.
-- 글쓰기 IP별 분당 3회, 수정·삭제 인증 IP별 분당 5회 제한입니다. Cloudflare Rate Limiting은 위치별 근사 제한이며 엄격한 전역 잠금은 아닙니다.
-- 관리자: 관리자 전용 → 해당 글의 관리자 삭제 → 별도 관리자 키 입력 → 삭제 확인. 키는 브라우저 저장소에 저장하지 않습니다.
+- 글쓰기 IP별 분당 10회(예식장 와이파이는 여러 하객이 한 IP를 씀), 수정·삭제 인증 IP별 분당 5회 제한입니다. Cloudflare Rate Limiting은 위치별 근사 제한이며 엄격한 전역 잠금은 아닙니다.
+- 관리자: 주소 끝에 ?admin을 붙여 열기 → 관리자 전용 → 해당 글의 관리자 삭제 → 별도 관리자 키 입력 → 삭제 확인. 키는 브라우저 저장소에 저장하지 않습니다.
 - 관리자 키는 Worker의 ADMIN_TOKEN secret입니다. 공개 코드·GitHub 변수에 넣지 않습니다. 변경: npx wrangler secret put ADMIN_TOKEN --config guestbook/wrangler.jsonc
 - 하객 캐릭터 칸: 기존 DB에 guestbook/migrations/0002_avatar.sql을 한 번 적용한 뒤 Worker를 배포합니다. 순서가 바뀌면 새 Worker가 없는 칸을 읽어 방명록이 멈춥니다. 이전 Worker는 캐릭터 값을 무시하므로, 화면이 먼저 배포돼도 글 남기기는 됩니다.
 - 기존 DB에는 guestbook/migrations/0001_passwords.sql을 한 번 적용합니다. 새 DB는 guestbook/schema.sql로 생성합니다. 두 파일을 같은 DB에 중복 적용하지 않습니다.

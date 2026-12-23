@@ -1,6 +1,7 @@
 ---
 import { wedding as w } from '../data/wedding';
-const { title = '우리의 다음 장을 열어주세요', image='/images/red-thread-share.jpg', width=1200, height=630 } = Astro.props;
+const named = w.names.every(Boolean) ? `${w.names.join(' ♥ ')} 결혼합니다` : '우리의 다음 장을 열어주세요';
+const { title = named, image='/images/red-thread-share.jpg', width=1200, height=630 } = Astro.props;
 const date = new Date(w.date);
 const day = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(date);
 const time = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }).format(date);

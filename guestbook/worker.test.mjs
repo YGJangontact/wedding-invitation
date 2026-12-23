@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import worker from './worker.js';
 test('guestbook password and admin authorization',async()=>{
@@ -49,4 +50,24 @@ test('guestbook stores a valid character and drops a bad one',async()=>{
  assert.equal((await req('PATCH','/1',{name:'A',message:'Edited',password:'secret123'})).status,200);
  assert.equal(db.prepare('select avatar from messages where id=1').get().avatar,'102314');
  db.close();
+});
+test('posting is limited on its own and a refused note is not stored',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE messages(id INTEGER PRIMARY KEY,name TEXT,message TEXT,password_hash TEXT,salt TEXT,avatar TEXT)');
+ let left=10;const auth=[];
+ const env={ADMIN_TOKEN:'test-admin-key',POST_LIMIT:{limit:async()=>({success:left-->0})},AUTH_LIMIT:{limit:async()=>{auth.push(1);return {success:true};}},DB:{prepare(sql){const stmt=db.prepare(sql);const wrap=(args=[])=>({bind:(...a)=>wrap(a),first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>stmt.run(...args)});return wrap();}}};
+ const req=(method,path,body)=>worker.fetch(new Request('https://test/messages'+path,{method,headers:{Origin:'https://ygjangontact.github.io','Content-Type':'application/json'},body:JSON.stringify(body)}),env);
+ const count=()=>db.prepare('select count(*) as n from messages').get().n;
+ for(let i=0;i<10;i++)assert.equal((await req('POST','',{name:'A',message:'Hi',password:'secret123'})).status,201);
+ assert.equal((await req('POST','',{name:'A',message:'Hi',password:'secret123'})).status,429);
+ assert.equal(count(),10);assert.equal(auth.length,0);
+ assert.equal((await req('DELETE','/1',{adminToken:'test-admin-key'})).status,200);
+ assert.equal((await req('PATCH','/2',{name:'A',message:'Edit',adminToken:'test-admin-key'})).status,403);
+ assert.equal(count(),9);assert.equal(auth.length,2);
+ db.close();
+});
+test('rate limits: ten notes and five key attempts a minute',()=>{
+ const {ratelimits}=JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8'));
+ const simple=Object.fromEntries(ratelimits.map(r=>[r.name,r.simple]));
+ assert.deepEqual(simple,{AUTH_LIMIT:{limit:5,period:60},POST_LIMIT:{limit:10,period:60}});
 });

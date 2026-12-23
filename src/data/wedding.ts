@@ -1,6 +1,12 @@
 // 이름과 사진은 준비된 뒤 이 파일에서 바꾸세요. 사진은 public/photos/에 넣습니다.
+// 이 저장소는 공개입니다. 전화번호와 계좌번호는 여기에 적지 마세요. 지워도 git 기록에 남습니다.
 export const wedding = {
   names: ["", ""],
+  // 부모님 성함(초대 글 아래). child와 부모님 중 한 분 이상을 채운 줄만 나타납니다.
+  parents: [
+    { father: "", mother: "", relation: "아들", child: "" },
+    { father: "", mother: "", relation: "딸", child: "" },
+  ],
   date: "2027-05-09T11:00:00+09:00",
   venue: "채플웨딩홀 아벤티움",
   city: "서울",
@@ -11,8 +17,8 @@ export const wedding = {
   locationChecked: "2026-10-23",
   // 카카오톡 공유: Kakao Developers 앱의 JavaScript 키(공개용). 비어 있으면 기기 기본 공유창이나 링크 복사로 동작합니다.
   kakaoJsKey: "312172a44426531a1c81d591b7c933bb",
-  // 예식 달의 공휴일(일). 2027년 5월 5일 어린이날.
-  holidays: [5],
+  // 예식 달의 공휴일(일). 2027년 5월 5일 어린이날, 13일 부처님오신날(음력 4월 8일).
+  holidays: [5, 13],
   heroPhoto: "/images/red-thread-cover.webp",
   // public/music/ 안에 음원을 넣은 뒤 /music/파일명.mp3를 지정합니다.
   music: { src: "/music/carefree-kevin-macleod.mp3", title: "Carefree — Kevin MacLeod", youtubeId: "" },
@@ -34,7 +40,9 @@ export const wedding = {
     "",
     "저희의 새로운 시작에 함께해 주세요.",
   ],
-  // 예식 후 감사 화면(예식 시작 2시간 뒤부터 자동, 주소 끝 ?after 로 미리 보기). 빈 줄은 문단 사이 간격입니다.
+  // 감사 화면으로 바뀌는 시각. 식사 중인 하객이 주차 안내를 볼 수 있게 저녁으로 둡니다. 주소 끝 ?after 로 미리 보기.
+  thanksFrom: "2027-05-09T18:00:00+09:00",
+  // 감사 화면의 글. 빈 줄은 문단 사이 간격입니다.
   thanks: [
     "보내 주신 걸음과 마음 덕분에",
     "따뜻한 하루를 보냈습니다.",
@@ -43,7 +51,7 @@ export const wedding = {
   ],
   // 예식 후 카카오톡으로 새로 공유할 때 카드 설명
   thanksShare: "함께해 주셔서 고맙습니다. 그날의 인사와 사진을 전합니다.",
-  // 확인된 정보만 입력하면 해당 안내가 나타납니다.
+  // 확인된 정보만 입력하면 해당 안내가 나타납니다. 식사 안내도 같은 형식으로 한 항목을 더하면 됩니다.
   transport: [
     { title: "지하철", summary: "충정로역 4번 출구", badges: [{ text: "도보 약 3분" }], text: "2·5호선 충정로역 4번 출구에서 약 70m 직진한 뒤 횡단보도를 건너 브라운스톤서울 3층으로 오세요.\n\n서울역에서는 15번 출구(공항철도역) 기준 도보 약 10분입니다. 서부광장으로 나와 한국경제신문사 방향으로 이동하면 맞은편에 있습니다." },
     { title: "버스", summary: "한국경제신문사 정류장 하차", text: "한국경제신문사 정류장(02516·02109)을 이용해 주세요.\n\n간선 370 · 603\n지선 7011 · 7013A · 7013B · 7017\n마을 서대문06\n\n노선과 운행 정보는 출발 전 지도 앱에서 확인해 주세요." },
@@ -62,8 +70,9 @@ export const wedding = {
     { name: "1층 이마트24 외부 ATM", mapLabel: "이마트24 외부 ATM", address: "서울특별시 중구 청파로 464", road: "청파로 464", detail: "이마트24 중림점 앞 · 청파로 464", query: "이마트24 중림점" },
     { name: "우리은행 ATM 한경미디어지점", mapLabel: "우리은행 ATM", address: "서울특별시 중구 청파로 463", road: "청파로 463", detail: "한국경제신문사 · 청파로 463", query: "우리은행 ATM 한경미디어지점" },
   ],
+  // 공개 저장소이므로 실제 번호를 넣지 않습니다(README의 "연락처와 계좌").
   contacts: [] as { label: string; phone: string }[],
-  // 마음 전하실 곳: 이름·은행·계좌번호를 채운 사람만 하객에게 보입니다.
+  // 마음 전하실 곳: 채운 사람만 하객에게 보이고, 아무도 없으면 섹션을 숨깁니다. 실제 계좌는 여기에 넣지 않습니다(README의 "연락처와 계좌").
   accounts: [
     { side: "신랑측", people: [
       { role: "신랑", name: "", bank: "", number: "" },

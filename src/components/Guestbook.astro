@@ -10,7 +10,7 @@ import GuestScene from './GuestScene.astro';
   <p class="gb-none" hidden>첫 번째 축하 쪽지를 걸어 주세요.</p>
   <button type="button" class="gb-load-more" hidden>쪽지 더 보기<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <button type="button" class="gb-write">축하 쪽지 남기기</button>
-  <button type="button" class="admin-toggle">관리자 전용</button>
+  <button type="button" class="admin-toggle" hidden>관리자 전용</button>
   <dialog class="gb-sheet" aria-labelledby="gb-sheet-title">
     <form class="gb-form">
       <div class="gb-sheet-body">
@@ -28,6 +28,7 @@ import GuestScene from './GuestScene.astro';
             <button type="button" data-emoji={emoji} aria-label={name + ' 넣기'}>{emoji}</button>
           )}
         </div>
+        <p class="gb-hint">글을 지우고 싶으면 신랑·신부에게 말씀해 주세요. 고치려면 지운 뒤 새로 남기면 돼요.</p>
         <p class="gb-form-status" role="status"></p>
       </div>
       <div class="gb-sheet-actions">
@@ -200,6 +201,8 @@ import GuestScene from './GuestScene.astro';
 
   const field = (name:string) => manage.elements.namedItem(name) as HTMLInputElement;
   const adminToggle = section.querySelector<HTMLButtonElement>('.admin-toggle')!;
+  // Kept out of guests' sight; open the page with ?admin to manage notes. The server still checks the admin key.
+  adminToggle.hidden = !new URLSearchParams(location.search).has('admin');
   adminToggle.addEventListener('click', () => {
     adminMode = !adminMode;
     adminToggle.textContent = adminMode ? '관리 종료' : '관리자 전용';
@@ -318,7 +321,7 @@ import GuestScene from './GuestScene.astro';
     try {
       const response = await fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(data))});
       if (!response.ok) {
-        formStatus.textContent = response.status === 429 ? '잠시 후 다시 남겨 주세요.' : '이름과 한마디를 확인한 뒤 다시 시도해 주세요.';
+        formStatus.textContent = response.status === 429 ? '지금 글을 남기는 분이 많아요. 쓰신 글은 그대로 있으니 1분 뒤 다시 눌러 주세요.' : '이름과 한마디를 확인한 뒤 다시 시도해 주세요.';
         return;
       }
       form.reset();
@@ -363,6 +366,7 @@ import GuestScene from './GuestScene.astro';
   .delete-preview strong{font:600 14px/1.6 var(--sans);}
   .delete-preview p{margin:8px 0 0;font:16px/1.7 var(--serif);white-space:pre-wrap;}
   .manage-status{font-size:13px;}
+  .gb-hint{margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--muted);word-break:keep-all;}
   [hidden]{display:none!important;}
 </style>
 <style is:global>
